@@ -5,14 +5,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.iuh.nhom01_www.cancelrequest.dto.CancelRequestDto;
-import vn.edu.iuh.nhom01_www.cancelrequest.model.CancelRequest;
+import vn.edu.iuh.nhom01_www.cancelrequest.dto.CancelRequestResponse;
+import vn.edu.iuh.nhom01_www.cancelrequest.dto.ResolveCancelRequestDto;
 import vn.edu.iuh.nhom01_www.cancelrequest.service.CancelRequestService;
 import vn.edu.iuh.nhom01_www.common.dto.ApiResponse;
+import vn.edu.iuh.nhom01_www.common.security.service.CurrentUserService;
+import org.springframework.security.access.prepost.PreAuthorize;
 
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/cancel-requests")
@@ -20,25 +20,30 @@ import java.util.UUID;
 public class CancelRequestController {
 
     private final CancelRequestService cancelRequestService;
+    private final CurrentUserService currentUserService;
 
     @PostMapping
-    public ResponseEntity<ApiResponse<CancelRequest>> submitCancelRequest(@Valid @RequestBody CancelRequestDto request) {
-        CancelRequest created = cancelRequestService.submitCancelRequest(request.getBookingId(), request.getReason());
-        return ResponseEntity.ok(new ApiResponse<>(true, "Cancel request submitted", created));
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<ApiResponse<CancelRequestResponse>> submitCancelRequest(@Valid @RequestBody CancelRequestDto request) {
+        var created = cancelRequestService.submitCancelRequest(request.getBookingId(), request.getReason(),
+                currentUserService.getCurrentCustomer().getId());
+        return ResponseEntity.ok(ApiResponse.success(created, "Đã gửi yêu cầu hủy vé. Vui lòng chờ nhân viên xử lý."));
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<CancelRequest>>> getPendingRequests() {
-        return ResponseEntity.ok(new ApiResponse<>(true, "Success", Collections.emptyList()));
+    @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
+    public ResponseEntity<ApiResponse<List<CancelRequestResponse>>> getPendingRequests(
+            @RequestParam(defaultValue = "PENDING") String status) {
+        return ResponseEntity.ok(ApiResponse.success(cancelRequestService.getRequests(status)));
     }
 
     @PatchMapping("/{id}/resolve")
-    public ResponseEntity<ApiResponse<CancelRequest>> resolveCancelRequest(@PathVariable Long id, @RequestBody Map<String, Object> body) {
-        UUID staffId = UUID.randomUUID(); // Mocking authenticated staff ID
-        boolean isApproved = (boolean) body.getOrDefault("isApproved", false);
-        String rejectReason = (String) body.getOrDefault("rejectReason", "");
-        
-        CancelRequest request = cancelRequestService.resolveCancelRequest(id, staffId, isApproved, rejectReason);
-        return ResponseEntity.ok(new ApiResponse<>(true, "Request resolved", request));
+    @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
+    public ResponseEntity<ApiResponse<CancelRequestResponse>> resolveCancelRequest(
+            @PathVariable Long id, @Valid @RequestBody ResolveCancelRequestDto body) {
+        var request = cancelRequestService.resolveCancelRequest(id, currentUserService.getCurrentStaff().getId(),
+                body.getIsApproved(), body.getRejectReason());
+        return ResponseEntity.ok(ApiResponse.success(request,
+                body.getIsApproved() ? "Đã duyệt hủy vé. Hoàn tiền được xử lý riêng theo chính sách." : "Đã từ chối yêu cầu hủy vé."));
     }
 }

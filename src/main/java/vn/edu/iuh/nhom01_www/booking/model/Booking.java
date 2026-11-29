@@ -8,6 +8,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import vn.edu.iuh.nhom01_www.ticket.model.Ticket;
 import vn.edu.iuh.nhom01_www.trip.model.Trip;
 import vn.edu.iuh.nhom01_www.user.model.Customer;
+import vn.edu.iuh.nhom01_www.cancelrequest.dto.CancelRequestSummary;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -45,6 +46,10 @@ public class Booking {
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
+
+    // Workflow status is separate: a request must not invalidate an otherwise paid ticket.
+    @Transient
+    private CancelRequestSummary cancellationRequest;
 
     @JsonIgnore
     @ToString.Exclude

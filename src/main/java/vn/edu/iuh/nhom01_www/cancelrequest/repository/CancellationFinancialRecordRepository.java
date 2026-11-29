@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public interface CancellationFinancialRecordRepository extends JpaRepository<CancellationFinancialRecord, Long> {
+    List<CancellationFinancialRecord> findByBooking_IdIn(List<Long> bookingIds);
     @Query("SELECT COALESCE(SUM(r.feeAmount), 0) FROM CancellationFinancialRecord r")
     BigDecimal sumFees();
     @Query("SELECT COALESCE(SUM(r.refundAmount), 0) FROM CancellationFinancialRecord r")
