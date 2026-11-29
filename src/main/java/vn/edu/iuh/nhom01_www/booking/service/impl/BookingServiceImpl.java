@@ -26,6 +26,8 @@ import vn.edu.iuh.nhom01_www.trip.repository.TripRepository;
 import vn.edu.iuh.nhom01_www.trip.service.TripBookingAvailabilityService;
 import vn.edu.iuh.nhom01_www.user.model.Customer;
 import vn.edu.iuh.nhom01_www.user.repository.CustomerRepository;
+import vn.edu.iuh.nhom01_www.cancelrequest.dto.CancelRequestSummary;
+import vn.edu.iuh.nhom01_www.cancelrequest.repository.CancelRequestRepository;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -46,6 +48,7 @@ public class BookingServiceImpl implements BookingService {
     private final PaymentRepository paymentRepository;
     private final PasswordEncoder passwordEncoder;
     private final TripBookingAvailabilityService tripBookingAvailabilityService;
+    private final CancelRequestRepository cancelRequestRepository;
 
     @Override
     @Transactional
@@ -277,7 +280,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public List<Booking> getMyBookingHistory(UUID customerId){
-        return bookingRepository.findByCustomer_IdOrderByCreatedAtDesc(customerId);
+        return attachCancellationRequests(bookingRepository.findByCustomer_IdOrderByCreatedAtDesc(customerId));
     }
 
     @Override
@@ -287,8 +290,24 @@ public class BookingServiceImpl implements BookingService {
             return bookingRepository.findById(bookingId).orElseThrow(() ->
                     new CustomException("Không tìm thấy đơn đặt vé!", HttpStatus.NOT_FOUND));
         }
-        return bookingRepository.findByIdAndCustomerId(bookingId, customerId).orElseThrow(() ->
-                new CustomException("Không tìm thấy đơn đặt vé!", HttpStatus.NOT_FOUND));
+        Booking booking = bookingRepository.findByIdAndCustomerId(bookingId, customerId).orElseThrow(() ->
+                 new CustomException("Không tìm thấy đơn đặt vé!", HttpStatus.NOT_FOUND));
+        attachCancellationRequests(List.of(booking));
+        return booking;
+    }
+
+    private List<Booking> attachCancellationRequests(List<Booking> bookings) {
+        if (bookings.isEmpty()) return bookings;
+        var byId = new java.util.HashMap<Long, Booking>();
+        bookings.forEach(booking -> byId.put(booking.getId(), booking));
+        cancelRequestRepository.findByBooking_IdInOrderByCreatedAtDescIdDesc(List.copyOf(byId.keySet()))
+                .forEach(request -> {
+                    Booking booking = byId.get(request.getBooking().getId());
+                    if (booking != null && booking.getCancellationRequest() == null) {
+                        booking.setCancellationRequest(CancelRequestSummary.from(request));
+                    }
+                });
+        return bookings;
     }
 
     @Override

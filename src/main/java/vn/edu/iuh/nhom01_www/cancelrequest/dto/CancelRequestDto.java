@@ -5,6 +5,8 @@ import lombok.Data;
 @Data
 public class CancelRequestDto {
     @jakarta.validation.constraints.NotNull
+    @jakarta.validation.constraints.Positive
     private Long bookingId;
+    @jakarta.validation.constraints.Size(max = 1000)
     private String reason;
 }
