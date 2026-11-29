@@ -21,7 +21,7 @@ public class TripController {
     private final TripService tripService;
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('TRIP_VIEW', 'TRIP_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('TRIP_VIEW', 'TRIP_CREATE', 'TRIP_UPDATE', 'TRIP_DELETE', 'TRIP_MANAGE', 'TICKET_VIEW', 'TICKET_CREATE', 'TICKET_UPDATE', 'TICKET_MANAGE', 'MANAGE_TICKET')")
     public ResponseEntity<ApiResponse<List<Trip>>> getAllTrips(@RequestParam(required = false) Integer limit) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Success", tripService.getAllTrips(limit)));
     }
