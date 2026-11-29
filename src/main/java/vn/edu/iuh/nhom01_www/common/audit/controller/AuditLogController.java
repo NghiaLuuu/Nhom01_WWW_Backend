@@ -14,7 +14,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/audit-logs")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasRole('ADMIN') or hasAuthority('AUDIT_VIEW')")
 public class AuditLogController {
 
     private final AuditLogService auditLogService;

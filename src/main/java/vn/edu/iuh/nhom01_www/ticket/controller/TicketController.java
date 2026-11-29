@@ -45,7 +45,7 @@ public class TicketController {
     }
     
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasAuthority('TICKET_MANAGE') or hasRole('ADMIN') or hasRole('STAFF')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('TICKET_UPDATE', 'TICKET_MANAGE', 'MANAGE_TICKET')")
     public ResponseEntity<ApiResponse<Ticket>> updateTicketStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Ticket updated", ticketService.updateTicketStatus(id, body.get("status"))));
     }
@@ -55,14 +55,14 @@ public class TicketController {
      * Nhận vào mã vé hoặc toàn bộ nội dung quét từ mã QR code.
      */
     @PostMapping("/check-in")
-    @PreAuthorize("hasAuthority('TICKET_MANAGE') or hasRole('ADMIN') or hasRole('STAFF')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('TICKET_UPDATE', 'TICKET_MANAGE', 'MANAGE_TICKET')")
     public ResponseEntity<ApiResponse<CheckInResponse>> checkInTicket(@Valid @RequestBody CheckInRequest request) {
         CheckInResponse response = ticketService.checkInTicket(request);
         return ResponseEntity.ok(new ApiResponse<>(true, response.getMessage(), response));
     }
 
     @PostMapping("/verify")
-    @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('TICKET_UPDATE', 'TICKET_VIEW', 'TICKET_MANAGE', 'MANAGE_TICKET')")
     public ResponseEntity<VerifyTicketResponse> verifyTicket(@RequestBody VerifyTicketRequest request) {
         return ResponseEntity.ok(ticketService.verifyTicket(request));
     }
@@ -72,7 +72,7 @@ public class TicketController {
      * Phục vụ tài xế/phụ xe điểm danh danh sách hành khách trước khi khởi hành.
      */
     @GetMapping("/trip/{tripId}/manifest")
-    @PreAuthorize("hasAuthority('TICKET_MANAGE') or hasAuthority('TRIP_MANAGE') or hasRole('ADMIN') or hasRole('STAFF')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('TICKET_VIEW', 'TICKET_MANAGE', 'MANAGE_TICKET', 'TRIP_VIEW', 'TRIP_MANAGE')")
     public ResponseEntity<ApiResponse<List<PassengerManifestDto>>> getPassengerManifest(@PathVariable Long tripId) {
         List<PassengerManifestDto> manifest = ticketService.getPassengerManifest(tripId);
         return ResponseEntity.ok(new ApiResponse<>(true, "Lấy danh sách hành khách thành công", manifest));
@@ -105,7 +105,7 @@ public class TicketController {
      * Đánh dấu 1 vé cụ thể là VẮNG MẶT (NO_SHOW)
      */
     @PostMapping("/{id}/no-show")
-    @PreAuthorize("hasAuthority('TICKET_MANAGE') or hasRole('ADMIN') or hasRole('STAFF')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('TICKET_UPDATE', 'TICKET_DELETE', 'TICKET_MANAGE', 'MANAGE_TICKET')")
     public ResponseEntity<ApiResponse<Ticket>> markTicketAsNoShow(@PathVariable Long id) {
         Ticket ticket = ticketService.markTicketAsNoShow(id);
         return ResponseEntity.ok(new ApiResponse<>(true, "Đã đánh dấu vé là Vắng mặt (NO-SHOW)!", ticket));
@@ -115,7 +115,7 @@ public class TicketController {
      * Chốt danh sách xuất bến: Đánh dấu tất cả vé chưa lên xe của chuyến là NO_SHOW
      */
     @PostMapping("/trip/{tripId}/mark-no-show")
-    @PreAuthorize("hasAuthority('TICKET_MANAGE') or hasRole('ADMIN') or hasRole('STAFF')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('TICKET_UPDATE', 'TICKET_DELETE', 'TICKET_MANAGE', 'MANAGE_TICKET')")
     public ResponseEntity<ApiResponse<NoShowSummaryDto>> markTripNoShows(@PathVariable Long tripId) {
         NoShowSummaryDto summary = ticketService.markTripNoShows(tripId);
         return ResponseEntity.ok(new ApiResponse<>(true, summary.getMessage(), summary));
@@ -125,7 +125,7 @@ public class TicketController {
      * Kích hoạt quét tự động No-Show thủ công
      */
     @PostMapping("/auto-mark-no-shows")
-    @PreAuthorize("hasAuthority('TICKET_MANAGE') or hasRole('ADMIN') or hasRole('STAFF')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('TICKET_UPDATE', 'TICKET_DELETE', 'TICKET_MANAGE', 'MANAGE_TICKET')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> autoMarkPastDepartureNoShows() {
         int count = ticketService.autoMarkPastDepartureNoShows();
         return ResponseEntity.ok(new ApiResponse<>(true, "Đã cập nhật " + count + " vé sang trạng thái NO_SHOW.", Map.of("updatedCount", count)));

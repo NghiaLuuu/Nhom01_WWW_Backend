@@ -35,7 +35,7 @@ public class BookingController {
      * Bán vé trực tiếp tại quầy dành cho Nhân viên / Thu ngân
      */
     @PostMapping("/counter-sale")
-    @PreAuthorize("hasAuthority('MANAGE_TICKET') or hasAuthority('TICKET_MANAGE') or hasRole('ADMIN') or hasRole('STAFF')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('TICKET_CREATE', 'TICKET_MANAGE', 'MANAGE_TICKET')")
     public ResponseEntity<ApiResponse<Booking>> createCounterSale(@Valid @RequestBody CounterSaleRequest request) {
         UUID staffId = null;
         try {
