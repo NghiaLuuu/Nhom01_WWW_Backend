@@ -1,5 +1,6 @@
 package vn.edu.iuh.nhom01_www.user.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -34,6 +35,7 @@ public abstract class BaseUser {
 
     private LocalDate dateOfBirth;
 
+    @JsonIgnore
     @Column(nullable = false)
     private String password;
 

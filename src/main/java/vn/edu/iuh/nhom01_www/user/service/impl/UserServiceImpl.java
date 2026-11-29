@@ -63,14 +63,19 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public Staff createStaff(StaffRequest request) {
-        if (staffRepository.findByEmail(request.getEmail()) != null) {
-            throw new CustomException("Email already in use", HttpStatus.BAD_REQUEST);
+        String normalizedEmail = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : "";
+        if (normalizedEmail.isEmpty()) {
+            throw new CustomException("Email không được để trống!", HttpStatus.BAD_REQUEST);
+        }
+        if (staffRepository.findByEmailIgnoreCase(normalizedEmail) != null
+                || customerRepository.findByEmail(normalizedEmail) != null) {
+            throw new CustomException("Email này đã được sử dụng trong hệ thống!", HttpStatus.BAD_REQUEST);
         }
         Role role = null;
         if (request.getRoleId() != null) {
             role = roleRepository.findById(request.getRoleId()).orElse(null);
         }
-        if (role == null) {
+        if (role == null || "ROLE_CUSTOMER".equalsIgnoreCase(role.getName())) {
             role = roleRepository.findByName("ROLE_STAFF").orElse(null);
         }
 
@@ -80,8 +85,8 @@ public class UserServiceImpl implements UserService {
         }
 
         Staff staff = Staff.builder()
-                .email(request.getEmail())
-                .fullName(request.getFullName())
+                .email(normalizedEmail)
+                .fullName(request.getFullName() != null ? request.getFullName().trim() : "")
                 .password(passwordEncoder.encode("Vexe@123"))
                 .staffCode(staffCode)
                 .position(request.getPosition())
@@ -172,30 +177,54 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public Object updateProfile(String email, vn.edu.iuh.nhom01_www.user.dto.UpdateProfileRequest request) {
+        String cleanFullName = request.getFullName() != null && !request.getFullName().isBlank()
+                ? request.getFullName().trim()
+                : null;
+        String cleanPhone = request.getPhoneNumber() != null && !request.getPhoneNumber().isBlank()
+                ? request.getPhoneNumber().trim()
+                : null;
+        String cleanAddress = request.getAddress() != null && !request.getAddress().isBlank()
+                ? request.getAddress().trim()
+                : null;
+
         Customer customer = customerRepository.findByEmail(email);
         if (customer != null) {
+            if (cleanPhone != null) {
+                customerRepository.findByPhoneNumber(cleanPhone)
+                        .filter(existing -> !existing.getId().equals(customer.getId()))
+                        .ifPresent(existing -> {
+                            throw new CustomException("Số điện thoại này đã được sử dụng bởi tài khoản khác!", HttpStatus.BAD_REQUEST);
+                        });
+            }
             customerRepository.updateProfileByEmail(
-                email, 
-                request.getFullName() != null && !request.getFullName().isBlank() ? request.getFullName() : null,
-                request.getPhoneNumber(),
+                email,
+                cleanFullName,
+                cleanPhone,
                 request.getDateOfBirth(),
-                request.getAddress()
+                cleanAddress
             );
             return customerRepository.findByEmail(email);
         }
 
         Staff staff = staffRepository.findByEmail(email);
         if (staff != null) {
+            if (cleanPhone != null) {
+                staffRepository.findByPhoneNumber(cleanPhone)
+                        .filter(existing -> !existing.getId().equals(staff.getId()))
+                        .ifPresent(existing -> {
+                            throw new CustomException("Số điện thoại này đã được sử dụng bởi nhân viên khác!", HttpStatus.BAD_REQUEST);
+                        });
+            }
             staffRepository.updateProfileByEmail(
                 email,
-                request.getFullName() != null && !request.getFullName().isBlank() ? request.getFullName() : null,
-                request.getPhoneNumber(),
+                cleanFullName,
+                cleanPhone,
                 request.getDateOfBirth()
             );
             return staffRepository.findByEmail(email);
         }
 
-        throw new CustomException("Profile not found", HttpStatus.NOT_FOUND);
+        throw new CustomException("Không tìm thấy hồ sơ tài khoản!", HttpStatus.NOT_FOUND);
     }
 
     @Override
@@ -204,7 +233,7 @@ public class UserServiceImpl implements UserService {
         Customer customer = customerRepository.findByEmail(email);
         if (customer != null) {
             if (!passwordEncoder.matches(request.getOldPassword(), customer.getPassword())) {
-                throw new CustomException("Old password does not match", HttpStatus.BAD_REQUEST);
+                throw new CustomException("Mật khẩu hiện tại không chính xác!", HttpStatus.BAD_REQUEST);
             }
             customerRepository.updatePasswordByEmail(email, passwordEncoder.encode(request.getNewPassword()));
             return customerRepository.findByEmail(email);
@@ -213,13 +242,13 @@ public class UserServiceImpl implements UserService {
         Staff staff = staffRepository.findByEmail(email);
         if (staff != null) {
             if (!passwordEncoder.matches(request.getOldPassword(), staff.getPassword())) {
-                throw new CustomException("Old password does not match", HttpStatus.BAD_REQUEST);
+                throw new CustomException("Mật khẩu hiện tại không chính xác!", HttpStatus.BAD_REQUEST);
             }
             staffRepository.updatePasswordByEmail(email, passwordEncoder.encode(request.getNewPassword()));
             return staffRepository.findByEmail(email);
         }
 
-        throw new CustomException("User not found", HttpStatus.NOT_FOUND);
+        throw new CustomException("Không tìm thấy tài khoản!", HttpStatus.NOT_FOUND);
     }
 
     @Override
