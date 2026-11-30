@@ -86,6 +86,14 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
+    public SeatAvailabilityDto getSeatAvailability(Long tripId) {
+        return SeatAvailabilityDto.builder()
+                .bookedSeatIds(ticketRepository.findBookedSeatIdsByTripId(tripId))
+                .lockedSeatIds(seatHoldRedisService.getHeldSeatIdsByTripId(tripId))
+                .build();
+    }
+
+    @Override
     @Transactional
     public Ticket updateTicketStatus(Long id, String status) {
         Ticket ticket = getTicketById(id);

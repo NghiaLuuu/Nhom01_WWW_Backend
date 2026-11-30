@@ -48,6 +48,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/routes/**").permitAll()
                         .requestMatchers("/api/seats/vehicle/**").permitAll()
                         .requestMatchers("/api/tickets/occupied-seats/**").permitAll()
+                        .requestMatchers("/api/tickets/seat-availability/**").permitAll()
                         .requestMatchers("/api/tickets/code/**").permitAll()
                         .requestMatchers("/api/tickets/booking/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/bookings/{id:[0-9]+}").permitAll()

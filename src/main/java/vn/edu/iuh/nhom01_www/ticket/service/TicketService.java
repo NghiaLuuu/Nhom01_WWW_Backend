@@ -10,6 +10,7 @@ public interface TicketService {
     Ticket getTicketByCode(String ticketCode);
     List<Ticket> getTicketsByBookingId(Long bookingId);
     List<Long> getOccupiedSeatIds(Long tripId);
+    SeatAvailabilityDto getSeatAvailability(Long tripId);
     Ticket updateTicketStatus(Long id, String status);
     String generateQrCodeForTicket(Long id);
 

@@ -9,10 +9,14 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.nhom01_www.booking.model.Booking;
 import vn.edu.iuh.nhom01_www.booking.repository.BookingRepository;
 import vn.edu.iuh.nhom01_www.common.exception.CustomException;
+import vn.edu.iuh.nhom01_www.route.model.Route;
+import vn.edu.iuh.nhom01_www.route.repository.RouteRepository;
 import vn.edu.iuh.nhom01_www.trip.model.Trip;
 import vn.edu.iuh.nhom01_www.trip.repository.TripRepository;
 import vn.edu.iuh.nhom01_www.trip.service.TripBookingAvailabilityService;
 import vn.edu.iuh.nhom01_www.trip.service.TripService;
+import vn.edu.iuh.nhom01_www.vehicle.model.Vehicle;
+import vn.edu.iuh.nhom01_www.vehicle.repository.VehicleRepository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,6 +30,8 @@ public class TripServiceImpl implements TripService {
     private final TripRepository tripRepository;
     private final BookingRepository bookingRepository;
     private final TripBookingAvailabilityService tripBookingAvailabilityService;
+    private final RouteRepository routeRepository;
+    private final VehicleRepository vehicleRepository;
 
     @Override
     @Transactional
@@ -121,13 +127,41 @@ public class TripServiceImpl implements TripService {
     }
 
     @Override
+    @Transactional
     public Trip createTrip(vn.edu.iuh.nhom01_www.trip.dto.TripRequest req) {
-        return null; // Stub
+        Route route = routeRepository.findById(req.getRouteId())
+                .orElseThrow(() -> new CustomException("Route not found", HttpStatus.NOT_FOUND));
+        Vehicle vehicle = vehicleRepository.findById(req.getVehicleId())
+                .orElseThrow(() -> new CustomException("Vehicle not found", HttpStatus.NOT_FOUND));
+
+        Trip trip = Trip.builder()
+                .route(route)
+                .vehicle(vehicle)
+                .departureTime(req.getDepartureTime())
+                .price(req.getPrice())
+                .status(req.getStatus() != null ? req.getStatus() : "PENDING")
+                .build();
+        return tripRepository.save(trip);
     }
 
     @Override
+    @Transactional
     public Trip updateTrip(Long id, vn.edu.iuh.nhom01_www.trip.dto.TripRequest req) {
-        return null; // Stub
+        Trip trip = tripRepository.findById(id)
+                .orElseThrow(() -> new CustomException("Trip not found", HttpStatus.NOT_FOUND));
+        Route route = routeRepository.findById(req.getRouteId())
+                .orElseThrow(() -> new CustomException("Route not found", HttpStatus.NOT_FOUND));
+        Vehicle vehicle = vehicleRepository.findById(req.getVehicleId())
+                .orElseThrow(() -> new CustomException("Vehicle not found", HttpStatus.NOT_FOUND));
+
+        trip.setRoute(route);
+        trip.setVehicle(vehicle);
+        trip.setDepartureTime(req.getDepartureTime());
+        trip.setPrice(req.getPrice());
+        if (req.getStatus() != null) {
+            trip.setStatus(req.getStatus());
+        }
+        return tripRepository.save(trip);
     }
 
     @Override
