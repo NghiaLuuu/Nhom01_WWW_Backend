@@ -9,7 +9,7 @@
 | **Mã nhóm / Lớp** | Nhóm 01 – Đồ án môn Lập trình WWW (Java) – Khoa CNTT, ĐH Công nghiệp TP.HCM |
 | **Giảng viên hướng dẫn** | Đặng Thị Thu Hà |
 | **Link repository Git** | Backend: https://github.com/NghiaLuuu/Nhom01_WWW_Backend<br>Frontend: https://github.com/NghiaLuuu/Nhom01_WWW_Frontend |
-| **Thành viên (MSSV – Họ tên – Vai trò)** | - `21058181` – **Lưu Trung Nghĩa** (Nhóm trưởng – Kiến trúc CSDL & hệ thống, Auth/OTP, RBAC, Vector AI, Chatbot, Tracking & Recommendation)<br>- `22659081` – **Nguyễn Minh Hoàng** (Core Business – Đặt vé, Giữ chỗ 5 phút, Thanh toán, Vé điện tử, Usecase)<br>- `21048321` – **Triệu Quốc An** (Quản lý Nhân viên & Khách hàng, Quy trình duyệt hủy vé, Thống kê doanh thu)<br>- `22653241` – **Võ Ngọc Thúy Vy** (Quản lý Xe, Tuyến xe, Chuyến xe, Sơ đồ Class Diagram)<br>*(Hỗ trợ thêm luồng tìm chuyến & sơ đồ ghế: Trần Bảo Xuyên)* |
+| **Thành viên (MSSV – Họ tên – Vai trò)** | 1. `21058181` – **Lưu Trung Nghĩa** (Nhóm trưởng – Kiến trúc CSDL & hệ thống, Auth/OTP, RBAC, Vector AI, Chatbot, Tracking & Recommendation)<br>2. `22659081` – **Nguyễn Minh Hoàng** (Core Business – Đặt vé, Giữ chỗ 5 phút, Thanh toán, Vé điện tử, Usecase)<br>3. `(Điền MSSV)` – **Trần Bảo Xuyên** (Tra cứu chuyến, Sơ đồ ghế 2 tầng `SeatMap`, `TripService`, Trang giới thiệu)<br>4. `22653241` – **Võ Ngọc Thúy Vy** (Quản lý Xe, Tuyến xe, Chuyến xe, Sơ đồ Class Diagram)<br>5. `21048321` – **Triệu Quốc An** (Quản lý Nhân viên & Khách hàng, Quy trình duyệt hủy vé, Thống kê doanh thu) |
 | **Công cụ AI đã dùng** | ☑ ChatGPT &nbsp;&nbsp; ☐ Claude &nbsp;&nbsp; ☑ Gemini &nbsp;&nbsp; ☑ GitHub Copilot &nbsp;&nbsp; ☐ Cursor |
 
 ---
