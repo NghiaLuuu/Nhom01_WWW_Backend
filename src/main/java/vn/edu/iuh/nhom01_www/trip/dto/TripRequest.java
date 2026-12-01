@@ -12,4 +12,6 @@ public class TripRequest {
     private java.time.LocalDateTime departureTime;
     @jakarta.validation.constraints.NotNull
     private java.math.BigDecimal price;
+
+    private String status;
 }

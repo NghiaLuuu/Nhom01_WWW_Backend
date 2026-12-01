@@ -8,6 +8,7 @@ import vn.edu.iuh.nhom01_www.route.dto.RouteRequest;
 import vn.edu.iuh.nhom01_www.route.model.Route;
 import vn.edu.iuh.nhom01_www.route.repository.RouteRepository;
 import vn.edu.iuh.nhom01_www.route.service.RouteService;
+import vn.edu.iuh.nhom01_www.trip.repository.TripRepository;
 
 import java.util.List;
 
@@ -16,6 +17,7 @@ import java.util.List;
 public class RouteServiceImpl implements RouteService {
 
     private final RouteRepository routeRepository;
+    private final TripRepository tripRepository;
 
     @Override
     public List<Route> getAllRoutes() {
@@ -51,6 +53,9 @@ public class RouteServiceImpl implements RouteService {
     @Override
     public void deleteRoute(Long id) {
         Route route = getRouteById(id);
+        if (tripRepository.existsByRoute_Id(id)) {
+            throw new CustomException("Không thể xóa tuyến đường này vì đã có chuyến xe liên kết hoạt động.", HttpStatus.CONFLICT);
+        }
         routeRepository.delete(route);
     }
 }

@@ -15,6 +15,10 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
 
     List<Trip> findByRoute_Id(Long routeId);
 
+    boolean existsByRoute_Id(Long routeId);
+
+    boolean existsByVehicle_Id(Long vehicleId);
+
     @Query("SELECT t FROM Trip t " +
            "WHERE t.route.id = :routeId " +
            "AND t.departureTime > :afterTime " +
