@@ -161,6 +161,91 @@
           }
         }
       ]
+    },
+    {
+      "name": "4. Admin Master Data (Routes, Vehicles, Seats, Trips)",
+      "item": [
+        {
+          "name": "List All Routes (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/routes" }
+        },
+        {
+          "name": "Create Route Same Origin & Destination (400)",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"], "type": "text/javascript" }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"departureLocation\": \"TP.HCM\",\n  \"arrivalLocation\": \"tp.hcm\",\n  \"distanceKm\": 100,\n  \"durationMinutes\": 120,\n  \"basePrice\": 200000\n}" },
+            "url": "{{baseUrl}}/routes"
+          }
+        },
+        {
+          "name": "List All Vehicles (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/vehicles"
+          }
+        },
+        {
+          "name": "Create Vehicle Invalid Capacity (400)",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"], "type": "text/javascript" }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"licensePlate\": \"51B-999.99\",\n  \"capacity\": 120\n}" },
+            "url": "{{baseUrl}}/vehicles"
+          }
+        },
+        {
+          "name": "Get Seats By Vehicle (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/seats/vehicle/1" }
+        },
+        {
+          "name": "Regenerate Seats Without Admin Permission (403)",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('Status 403', () => pm.response.to.have.status(403));"], "type": "text/javascript" }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"totalSeats\": 34\n}" },
+            "url": "{{baseUrl}}/seats/vehicle/1"
+          }
+        },
+        {
+          "name": "Update Trip Status Invalid Value (400)",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"], "type": "text/javascript" }
+          }],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"INVALID_STATUS\"\n}" },
+            "url": "{{baseUrl}}/trips/{{tripId}}/status"
+          }
+        }
+      ]
     }
   ]
 }

@@ -110,14 +110,10 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
            "LEFT JOIN FETCH t.route r " +
            "WHERE t.vehicle.id = :vehicleId " +
            "AND (t.status IS NULL OR t.status NOT IN ('CANCELLED', 'COMPLETED')) " +
-           "AND t.departureTime >= :windowStart " +
-           "AND t.departureTime <= :windowEnd " +
            "AND (:excludeTripId IS NULL OR t.id != :excludeTripId) " +
            "ORDER BY t.departureTime ASC")
-    List<Trip> findConflictingVehicleTrips(
+    List<Trip> findActiveTripsByVehicleId(
             @Param("vehicleId") Long vehicleId,
-            @Param("windowStart") LocalDateTime windowStart,
-            @Param("windowEnd") LocalDateTime windowEnd,
             @Param("excludeTripId") Long excludeTripId
     );
 }

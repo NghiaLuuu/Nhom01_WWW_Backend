@@ -57,8 +57,13 @@ public class RouteServiceImpl implements RouteService {
 
         route.setDepartureLocation(dep);
         route.setArrivalLocation(arr);
-        route.setDistanceKm(req.getDistanceKm());
-        route.setDurationMinutes(resolveDurationMinutes(req));
+        if (req.getDistanceKm() != null) {
+            route.setDistanceKm(req.getDistanceKm());
+        }
+        Integer resolvedDuration = resolveDurationMinutes(req);
+        if (resolvedDuration != null) {
+            route.setDurationMinutes(resolvedDuration);
+        }
         route.setBasePrice(req.getBasePrice());
         return routeRepository.save(route);
     }

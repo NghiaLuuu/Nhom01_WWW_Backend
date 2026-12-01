@@ -1,5 +1,6 @@
 package vn.edu.iuh.nhom01_www.vehicle.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +15,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/vehicles")
 @RequiredArgsConstructor
+@Tag(name = "Vehicles", description = "Quản lý phương tiện vận tải")
 public class VehicleController {
 
     private final VehicleService vehicleService;

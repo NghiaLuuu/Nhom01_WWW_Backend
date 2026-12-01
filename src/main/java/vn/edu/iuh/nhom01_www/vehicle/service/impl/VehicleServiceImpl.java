@@ -55,13 +55,9 @@ public class VehicleServiceImpl implements VehicleService {
         Vehicle savedVehicle = vehicleRepository.save(vehicle);
 
         // Auto-configure seats according to vehicle capacity
-        try {
-            SeatRequest seatReq = new SeatRequest();
-            seatReq.setTotalSeats(req.getCapacity());
-            seatService.bulkCreateSeats(savedVehicle.getId(), seatReq);
-        } catch (Exception ignored) {
-            // Ignore if seats already generated
-        }
+        SeatRequest seatReq = new SeatRequest();
+        seatReq.setTotalSeats(req.getCapacity());
+        seatService.bulkCreateSeats(savedVehicle.getId(), seatReq);
 
         return savedVehicle;
     }

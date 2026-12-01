@@ -236,6 +236,14 @@ public class TripServiceImpl implements TripService {
         }
     }
 
+    private static final int DEFAULT_DURATION_MINUTES = 180;
+
+    private int resolveRouteDurationMinutes(Route route) {
+        return (route != null && route.getDurationMinutes() != null && route.getDurationMinutes() > 0)
+                ? route.getDurationMinutes()
+                : DEFAULT_DURATION_MINUTES;
+    }
+
     private void validateVehicleScheduleConflict(Vehicle vehicle, Route route, LocalDateTime departureTime, String status, Long excludeTripId) {
         if (vehicle == null || vehicle.getId() == null || departureTime == null) {
             return;
@@ -244,27 +252,31 @@ public class TripServiceImpl implements TripService {
             return;
         }
 
-        int bufferMinutes = (route != null && route.getDurationMinutes() != null && route.getDurationMinutes() > 0)
-                ? route.getDurationMinutes()
-                : 180;
-        LocalDateTime windowStart = departureTime.minusMinutes(bufferMinutes);
-        LocalDateTime windowEnd = departureTime.plusMinutes(bufferMinutes);
+        LocalDateTime newStart = departureTime;
+        LocalDateTime newEnd = departureTime.plusMinutes(resolveRouteDurationMinutes(route));
 
-        List<Trip> conflicts = tripRepository.findConflictingVehicleTrips(
-                vehicle.getId(), windowStart, windowEnd, excludeTripId
-        );
-        if (conflicts != null && !conflicts.isEmpty()) {
-            Trip conflict = conflicts.get(0);
-            String conflictTime = conflict.getDepartureTime() != null
-                    ? conflict.getDepartureTime().format(CONFLICT_TIME_FMT)
-                    : "";
-            String plate = vehicle.getLicensePlate() != null ? vehicle.getLicensePlate() : ("#" + vehicle.getId());
-            throw new CustomException(
-                    "Xe " + plate + " bị trùng lịch với chuyến #" + conflict.getId()
-                            + (conflictTime.isEmpty() ? "" : " (khởi hành lúc " + conflictTime + ")")
-                            + ". Vui lòng chọn xe khác hoặc khung giờ khác.",
-                    HttpStatus.CONFLICT
-            );
+        List<Trip> activeTrips = tripRepository.findActiveTripsByVehicleId(vehicle.getId(), excludeTripId);
+        if (activeTrips == null || activeTrips.isEmpty()) {
+            return;
+        }
+
+        for (Trip existing : activeTrips) {
+            if (existing.getDepartureTime() == null) {
+                continue;
+            }
+            LocalDateTime existingStart = existing.getDepartureTime();
+            LocalDateTime existingEnd = existingStart.plusMinutes(resolveRouteDurationMinutes(existing.getRoute()));
+
+            boolean overlaps = !newStart.isAfter(existingEnd) && !existingStart.isAfter(newEnd);
+            if (overlaps) {
+                String conflictTime = existingStart.format(CONFLICT_TIME_FMT);
+                String plate = vehicle.getLicensePlate() != null ? vehicle.getLicensePlate() : ("#" + vehicle.getId());
+                throw new CustomException(
+                        "Xe " + plate + " bị trùng lịch với chuyến #" + existing.getId()
+                                + " (khởi hành lúc " + conflictTime + "). Vui lòng chọn xe khác hoặc khung giờ khác.",
+                        HttpStatus.CONFLICT
+                );
+            }
         }
     }
 }
