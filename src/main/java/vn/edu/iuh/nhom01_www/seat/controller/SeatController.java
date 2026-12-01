@@ -21,6 +21,7 @@ public class SeatController {
     }
     
     @PostMapping("/vehicle/{vehicleId}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('VEHICLE_CREATE', 'VEHICLE_UPDATE', 'VEHICLE_MANAGE')")
     public ResponseEntity<ApiResponse<List<Seat>>> createSeats(@PathVariable Long vehicleId, @Valid @RequestBody SeatRequest request) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Seats created", seatService.bulkCreateSeats(vehicleId, request)));
     }

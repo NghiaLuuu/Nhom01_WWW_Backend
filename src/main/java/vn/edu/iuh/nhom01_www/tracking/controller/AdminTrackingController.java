@@ -17,6 +17,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/admin/tracking")
+@PreAuthorize("hasRole('ADMIN') or hasAuthority('TRACKING_VIEW')")
 @RequiredArgsConstructor
 public class AdminTrackingController {
 

@@ -1,6 +1,7 @@
 package vn.edu.iuh.nhom01_www.vehicle.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,17 +26,28 @@ public class VehicleServiceImpl implements VehicleService {
 
     @Override
     public List<Vehicle> getAllVehicles() {
-        return vehicleRepository.findAll();
+        return vehicleRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
     }
 
     @Override
     @Transactional
     public Vehicle createVehicle(VehicleRequest req) {
-        String type = (req.getCapacity() != null && req.getCapacity() <= 24) ? "VIP Cabin"
-                : (req.getCapacity() != null && req.getCapacity() <= 34) ? "VIP Limousine" : "Giường Nằm";
+        String licensePlate = req.getLicensePlate() != null ? req.getLicensePlate().trim() : "";
+        if (licensePlate.isEmpty()) {
+            throw new CustomException("Biển số xe không được để trống.", HttpStatus.BAD_REQUEST);
+        }
+        if (vehicleRepository.existsByLicensePlateIgnoreCase(licensePlate)) {
+            throw new CustomException("Biển số xe \"" + licensePlate + "\" đã tồn tại trong hệ thống.", HttpStatus.CONFLICT);
+        }
+        if (req.getCapacity() == null || req.getCapacity() < 1 || req.getCapacity() > 100) {
+            throw new CustomException("Số chỗ ngồi (sức chứa) phải từ 1 đến 100.", HttpStatus.BAD_REQUEST);
+        }
+
+        String type = (req.getCapacity() <= 24) ? "VIP Cabin"
+                : (req.getCapacity() <= 34) ? "VIP Limousine" : "Giường Nằm";
 
         Vehicle vehicle = Vehicle.builder()
-                .licensePlate(req.getLicensePlate())
+                .licensePlate(licensePlate)
                 .capacity(req.getCapacity())
                 .type(type)
                 .status("ACTIVE")
@@ -43,14 +55,12 @@ public class VehicleServiceImpl implements VehicleService {
         Vehicle savedVehicle = vehicleRepository.save(vehicle);
 
         // Auto-configure seats according to vehicle capacity
-        if (req.getCapacity() != null && req.getCapacity() > 0) {
-            try {
-                SeatRequest seatReq = new SeatRequest();
-                seatReq.setTotalSeats(req.getCapacity());
-                seatService.bulkCreateSeats(savedVehicle.getId(), seatReq);
-            } catch (Exception ignored) {
-                // Ignore if seats already generated
-            }
+        try {
+            SeatRequest seatReq = new SeatRequest();
+            seatReq.setTotalSeats(req.getCapacity());
+            seatService.bulkCreateSeats(savedVehicle.getId(), seatReq);
+        } catch (Exception ignored) {
+            // Ignore if seats already generated
         }
 
         return savedVehicle;
@@ -60,15 +70,35 @@ public class VehicleServiceImpl implements VehicleService {
     @Transactional
     public Vehicle updateVehicle(Long id, VehicleRequest req) {
         Vehicle vehicle = vehicleRepository.findById(id)
-                .orElseThrow(() -> new CustomException("Vehicle not found", HttpStatus.NOT_FOUND));
-        vehicle.setLicensePlate(req.getLicensePlate());
-        vehicle.setCapacity(req.getCapacity());
-        if (req.getCapacity() != null) {
-            String type = (req.getCapacity() <= 24) ? "VIP Cabin"
-                    : (req.getCapacity() <= 34) ? "VIP Limousine" : "Giường Nằm";
-            vehicle.setType(type);
+                .orElseThrow(() -> new CustomException("Không tìm thấy xe cần cập nhật.", HttpStatus.NOT_FOUND));
+
+        String licensePlate = req.getLicensePlate() != null ? req.getLicensePlate().trim() : "";
+        if (licensePlate.isEmpty()) {
+            throw new CustomException("Biển số xe không được để trống.", HttpStatus.BAD_REQUEST);
         }
-        return vehicleRepository.save(vehicle);
+        if (vehicleRepository.existsByLicensePlateIgnoreCaseAndIdNot(licensePlate, id)) {
+            throw new CustomException("Biển số xe \"" + licensePlate + "\" đã được sử dụng cho một xe khác.", HttpStatus.CONFLICT);
+        }
+        if (req.getCapacity() == null || req.getCapacity() < 1 || req.getCapacity() > 100) {
+            throw new CustomException("Số chỗ ngồi (sức chứa) phải từ 1 đến 100.", HttpStatus.BAD_REQUEST);
+        }
+
+        Integer oldCapacity = vehicle.getCapacity();
+        vehicle.setLicensePlate(licensePlate);
+        vehicle.setCapacity(req.getCapacity());
+        String type = (req.getCapacity() <= 24) ? "VIP Cabin"
+                : (req.getCapacity() <= 34) ? "VIP Limousine" : "Giường Nằm";
+        vehicle.setType(type);
+        Vehicle savedVehicle = vehicleRepository.save(vehicle);
+
+        int currentSeatCount = seatService.getSeatsByVehicleId(savedVehicle.getId()).size();
+        if (!req.getCapacity().equals(oldCapacity) || currentSeatCount != req.getCapacity()) {
+            SeatRequest seatReq = new SeatRequest();
+            seatReq.setTotalSeats(req.getCapacity());
+            seatService.bulkCreateSeats(savedVehicle.getId(), seatReq);
+        }
+
+        return savedVehicle;
     }
 
     @Override

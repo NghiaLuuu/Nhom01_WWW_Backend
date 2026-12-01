@@ -11,11 +11,11 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
     Optional<Customer> findOptionalByEmail(String email);
     Optional<Customer> findByPhoneNumber(String phoneNumber);
 
-    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
     @org.springframework.data.jpa.repository.Query("UPDATE Customer c SET c.fullName = COALESCE(:fullName, c.fullName), c.phoneNumber = COALESCE(:phoneNumber, c.phoneNumber), c.dateOfBirth = COALESCE(:dateOfBirth, c.dateOfBirth), c.address = COALESCE(:address, c.address) WHERE c.email = :email")
     void updateProfileByEmail(String email, String fullName, String phoneNumber, java.time.LocalDate dateOfBirth, String address);
 
-    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
     @org.springframework.data.jpa.repository.Query("UPDATE Customer c SET c.password = :password WHERE c.email = :email")
     void updatePasswordByEmail(String email, String password);
 }

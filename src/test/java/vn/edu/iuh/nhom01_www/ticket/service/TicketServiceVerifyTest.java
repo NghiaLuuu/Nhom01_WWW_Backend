@@ -14,6 +14,7 @@ import vn.edu.iuh.nhom01_www.payment.repository.PaymentRepository;
 import vn.edu.iuh.nhom01_www.route.model.Route;
 import vn.edu.iuh.nhom01_www.seat.model.Seat;
 import vn.edu.iuh.nhom01_www.seat.repository.SeatRepository;
+import vn.edu.iuh.nhom01_www.ticket.dto.SeatAvailabilityDto;
 import vn.edu.iuh.nhom01_www.ticket.dto.VerifyTicketRequest;
 import vn.edu.iuh.nhom01_www.ticket.dto.VerifyTicketResponse;
 import vn.edu.iuh.nhom01_www.ticket.model.Ticket;
@@ -28,6 +29,7 @@ import vn.edu.iuh.nhom01_www.vehicle.model.Vehicle;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -129,6 +131,17 @@ class TicketServiceVerifyTest {
         assertEquals(trip.getDepartureTime(), response.getTicket().getDepartureTime());
         verify(ticketRepository).markUsedIfUnused(eq(1000L), any(LocalDateTime.class), same(staff));
         verify(ticketRepository, never()).save(any(Ticket.class));
+    }
+
+    @Test
+    void getSeatAvailabilitySeparatesBookedSeatsFromActiveHolds() {
+        when(ticketRepository.findBookedSeatIdsByTripId(10L)).thenReturn(List.of(1L));
+        when(seatHoldRedisService.getHeldSeatIdsByTripId(10L)).thenReturn(List.of(2L));
+
+        SeatAvailabilityDto availability = ticketService.getSeatAvailability(10L);
+
+        assertEquals(List.of(1L), availability.getBookedSeatIds());
+        assertEquals(List.of(2L), availability.getLockedSeatIds());
     }
 
     @Test

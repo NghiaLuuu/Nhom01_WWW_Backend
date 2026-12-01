@@ -21,16 +21,16 @@ public class TripController {
     private final TripService tripService;
 
     @GetMapping
-    @PreAuthorize("hasAuthority('TRIP_MANAGE')")
-    public ResponseEntity<ApiResponse<List<Trip>>> getAllTrips() {
-        return ResponseEntity.ok(new ApiResponse<>(true, "Success", tripService.getAllTrips()));
+    @PreAuthorize("hasAnyAuthority('TRIP_VIEW', 'TRIP_CREATE', 'TRIP_UPDATE', 'TRIP_DELETE', 'TRIP_MANAGE', 'TICKET_VIEW', 'TICKET_CREATE', 'TICKET_UPDATE', 'TICKET_MANAGE', 'MANAGE_TICKET')")
+    public ResponseEntity<ApiResponse<List<Trip>>> getAllTrips(@RequestParam(required = false) Integer limit) {
+        return ResponseEntity.ok(new ApiResponse<>(true, "Success", tripService.getAllTrips(limit)));
     }
 
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<List<Trip>>> searchTrips(
-            @RequestParam String departureLocation,
-            @RequestParam String arrivalLocation,
-            @RequestParam String date) {
+            @RequestParam(required = false) String departureLocation,
+            @RequestParam(required = false) String arrivalLocation,
+            @RequestParam(required = false) String date) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Success", tripService.searchTrips(departureLocation, arrivalLocation, date)));
     }
 
@@ -40,25 +40,25 @@ public class TripController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('TRIP_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('TRIP_CREATE', 'TRIP_MANAGE')")
     public ResponseEntity<ApiResponse<Trip>> createTrip(@Valid @RequestBody TripRequest request) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Trip created successfully", tripService.createTrip(request)));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('TRIP_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('TRIP_UPDATE', 'TRIP_MANAGE')")
     public ResponseEntity<ApiResponse<Trip>> updateTrip(@PathVariable Long id, @Valid @RequestBody TripRequest request) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Trip updated successfully", tripService.updateTrip(id, request)));
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasAuthority('TRIP_MANAGE') or hasAuthority('TICKET_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('TRIP_UPDATE', 'TRIP_MANAGE', 'TICKET_UPDATE', 'TICKET_MANAGE')")
     public ResponseEntity<ApiResponse<Trip>> updateTripStatus(@PathVariable Long id, @RequestBody Map<String, String> statusBody) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Status updated successfully", tripService.updateTripStatus(id, statusBody.get("status"))));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('TRIP_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('TRIP_DELETE', 'TRIP_MANAGE')")
     public ResponseEntity<ApiResponse<Void>> deleteTrip(@PathVariable Long id) {
         tripService.deleteTrip(id);
         return ResponseEntity.ok(new ApiResponse<>(true, "Trip deleted successfully", null));

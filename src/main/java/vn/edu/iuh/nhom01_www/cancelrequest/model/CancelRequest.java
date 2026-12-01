@@ -20,7 +20,7 @@ public class CancelRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @OneToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "booking_id", nullable = false)
     private Booking booking;
 
@@ -30,6 +30,9 @@ public class CancelRequest {
 
     @Column(nullable = false)
     private String status;
+
+    @Column(columnDefinition = "TEXT")
+    private String reason;
 
     private String rejectReason;
 
@@ -41,6 +44,7 @@ public class CancelRequest {
 
     public void approve(Staff resolvingStaff) {
         this.status = "APPROVED";
+        this.rejectReason = null;
         this.staff = resolvingStaff;
         this.resolvedAt = LocalDateTime.now();
     }

@@ -30,7 +30,7 @@ class AiVectorConfigurationTest {
         Properties properties = yamlProperties("application-ai-vector.yml");
 
         assertEquals("ai-vector", properties.getProperty("spring.config.activate.on-profile"));
-        assertEquals("${OPENAI_API_KEY}", properties.getProperty("spring.ai.openai.api-key"));
+        assertEquals("${OPENAI_API_KEY:}", properties.getProperty("spring.ai.openai.api-key"));
         assertEquals("text-embedding-3-small", properties.getProperty("spring.ai.openai.embedding.model"));
         assertEquals("1536", properties.getProperty("spring.ai.openai.embedding.dimensions"));
         assertEquals("pgvector", properties.getProperty("spring.ai.vectorstore.type"));
