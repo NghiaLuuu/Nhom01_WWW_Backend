@@ -39,6 +39,11 @@ public class TicketController {
         return ResponseEntity.ok(new ApiResponse<>(true, "Success", ticketService.getOccupiedSeatIds(tripId)));
     }
 
+    @GetMapping("/seat-availability/{tripId}")
+    public ResponseEntity<ApiResponse<SeatAvailabilityDto>> getSeatAvailability(@PathVariable Long tripId) {
+        return ResponseEntity.ok(new ApiResponse<>(true, "Success", ticketService.getSeatAvailability(tripId)));
+    }
+
     @GetMapping("/{id}/qr")
     public ResponseEntity<ApiResponse<String>> getTicketQrCode(@PathVariable Long id) {
         return ResponseEntity.ok(new ApiResponse<>(true, "QR code generated", ticketService.generateQrCodeForTicket(id)));

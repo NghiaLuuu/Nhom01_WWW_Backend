@@ -225,7 +225,7 @@ public class DataSeeder implements CommandLineRunner {
                 log.info("4. Đang tạo Xe...");
                 List<Vehicle> vehicles = new ArrayList<>();
                 String[] types = { "Giường nằm", "Limousine", "Ghế ngồi" };
-                int[] capacities = { 34, 22, 45 };
+                int[] capacities = { 34, 24, 45 };
                 for (int i = 1; i <= 20; i++) {
                         int typeIdx = i % 3;
                         String plate = String.format("%02dB-%03d.%02d", 50 + (i % 30), 100 + i, i);
@@ -444,10 +444,16 @@ public class DataSeeder implements CommandLineRunner {
                                 .build();
 
                 List<Seat> seats = new ArrayList<>();
+                int lowerDeckCapacity = capacity == 45 ? 23 : capacity / 2;
                 for (int i = 1; i <= capacity; i++) {
-                        String seatName = (i <= capacity / 2 ? "A" : "B")
-                                        + (i <= capacity / 2 ? i : (i - capacity / 2));
-                        seats.add(Seat.builder().seatName(seatName).vehicle(vehicle).build());
+                        boolean lowerDeck = i <= lowerDeckCapacity;
+                        int seatNumber = lowerDeck ? i : i - lowerDeckCapacity;
+                        String seatName = String.format("%s%02d", lowerDeck ? "A" : "B", seatNumber);
+                        seats.add(Seat.builder()
+                                        .seatName(seatName)
+                                        .floor(lowerDeck ? 1 : 2)
+                                        .vehicle(vehicle)
+                                        .build());
                 }
                 vehicle.setSeats(seats);
                 return vehicle;
