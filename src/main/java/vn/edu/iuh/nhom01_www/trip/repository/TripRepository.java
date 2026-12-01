@@ -16,6 +16,10 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
 
     List<Trip> findByRoute_Id(Long routeId);
 
+    boolean existsByRoute_Id(Long routeId);
+
+    boolean existsByVehicle_Id(Long vehicleId);
+
     @Query("SELECT t FROM Trip t " +
            "WHERE t.route.id = :routeId " +
            "AND t.departureTime > :afterTime " +
@@ -100,5 +104,16 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
             @Param("arr") String arr,
             @Param("afterTime") LocalDateTime afterTime,
             Pageable pageable
+    );
+
+    @Query("SELECT t FROM Trip t " +
+           "LEFT JOIN FETCH t.route r " +
+           "WHERE t.vehicle.id = :vehicleId " +
+           "AND (t.status IS NULL OR t.status NOT IN ('CANCELLED', 'COMPLETED')) " +
+           "AND (:excludeTripId IS NULL OR t.id != :excludeTripId) " +
+           "ORDER BY t.departureTime ASC")
+    List<Trip> findActiveTripsByVehicleId(
+            @Param("vehicleId") Long vehicleId,
+            @Param("excludeTripId") Long excludeTripId
     );
 }

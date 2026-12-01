@@ -1,4 +1,5 @@
 package vn.edu.iuh.nhom01_www.seat.controller;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +13,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/seats")
 @RequiredArgsConstructor
+@Tag(name = "Seats", description = "Cấu hình và tra cứu sơ đồ ghế theo xe")
 public class SeatController {
     private final SeatService seatService;
     
@@ -21,6 +23,7 @@ public class SeatController {
     }
     
     @PostMapping("/vehicle/{vehicleId}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('VEHICLE_CREATE', 'VEHICLE_UPDATE', 'VEHICLE_MANAGE')")
     public ResponseEntity<ApiResponse<List<Seat>>> createSeats(@PathVariable Long vehicleId, @Valid @RequestBody SeatRequest request) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Seats created", seatService.bulkCreateSeats(vehicleId, request)));
     }

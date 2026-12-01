@@ -67,4 +67,6 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
            "WHERE t.booking.trip.id = :tripId " +
            "AND t.status = 'ISSUED'")
     List<Ticket> findIssuedTicketsByTripId(@Param("tripId") Long tripId);
+
+    boolean existsBySeat_Vehicle_Id(Long vehicleId);
 }

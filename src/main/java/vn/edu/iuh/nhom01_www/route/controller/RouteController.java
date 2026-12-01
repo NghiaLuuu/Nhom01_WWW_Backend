@@ -1,5 +1,6 @@
 package vn.edu.iuh.nhom01_www.route.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +15,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/routes")
 @RequiredArgsConstructor
+@Tag(name = "Routes", description = "Quản lý tuyến đường xe khách")
 public class RouteController {
 
     private final RouteService routeService;

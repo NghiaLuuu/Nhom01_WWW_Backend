@@ -20,6 +20,7 @@ import vn.edu.iuh.nhom01_www.trip.service.TripBookingAvailabilityService;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -124,6 +125,49 @@ class TripServiceTest {
         Trip updated = tripService.updateTrip(5L, request);
 
         assertEquals("RUNNING", updated.getStatus());
+    }
+
+    @Test
+    void createTripRejectsAsymmetricScheduleOverlapOnSameVehicle() {
+        Route longRoute = Route.builder().id(1L).durationMinutes(480).build(); // 8 hours
+        Route shortRoute = Route.builder().id(2L).durationMinutes(120).build(); // 2 hours
+        Vehicle vehicle = Vehicle.builder().id(5L).licensePlate("51B-888.88").build();
+
+        Trip existingLongTrip = Trip.builder()
+                .id(50L)
+                .route(longRoute)
+                .vehicle(vehicle)
+                .departureTime(LocalDateTime.of(2027, 7, 1, 10, 0)) // 10:00 -> 18:00
+                .status("PENDING")
+                .build();
+
+        when(routeRepository.findById(2L)).thenReturn(Optional.of(shortRoute));
+        when(vehicleRepository.findById(5L)).thenReturn(Optional.of(vehicle));
+        when(tripRepository.findActiveTripsByVehicleId(5L, null)).thenReturn(List.of(existingLongTrip));
+
+        TripRequest overlappingShort = request(2L, 5L, LocalDateTime.of(2027, 7, 1, 14, 0), "200000", "PENDING");
+        CustomException ex = assertThrows(CustomException.class, () -> tripService.createTrip(overlappingShort));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        verify(tripRepository, never()).save(any());
+    }
+
+    @Test
+    void updateTripStatusBlocksInvalidTransitionsAndBadValues() {
+        Trip completed = Trip.builder().id(10L).status("COMPLETED").build();
+        when(tripRepository.findById(10L)).thenReturn(Optional.of(completed));
+        CustomException completedEx = assertThrows(CustomException.class,
+                () -> tripService.updateTripStatus(10L, "RUNNING"));
+        assertEquals(HttpStatus.CONFLICT, completedEx.getStatus());
+
+        Trip running = Trip.builder().id(11L).status("RUNNING").build();
+        when(tripRepository.findById(11L)).thenReturn(Optional.of(running));
+        CustomException revertEx = assertThrows(CustomException.class,
+                () -> tripService.updateTripStatus(11L, "PENDING"));
+        assertEquals(HttpStatus.CONFLICT, revertEx.getStatus());
+
+        CustomException badStatusEx = assertThrows(CustomException.class,
+                () -> tripService.updateTripStatus(11L, "UNKNOWN"));
+        assertEquals(HttpStatus.BAD_REQUEST, badStatusEx.getStatus());
     }
 
     private TripRequest request(Long routeId, Long vehicleId, LocalDateTime departureTime, String price, String status) {

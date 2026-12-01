@@ -1,5 +1,6 @@
 package vn.edu.iuh.nhom01_www.trip.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/trips")
 @RequiredArgsConstructor
+@Tag(name = "Trips", description = "Quản lý lịch khởi hành và tìm kiếm chuyến xe")
 public class TripController {
 
     private final TripService tripService;

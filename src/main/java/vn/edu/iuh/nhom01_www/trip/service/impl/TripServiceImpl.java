@@ -11,6 +11,7 @@ import vn.edu.iuh.nhom01_www.booking.repository.BookingRepository;
 import vn.edu.iuh.nhom01_www.common.exception.CustomException;
 import vn.edu.iuh.nhom01_www.route.model.Route;
 import vn.edu.iuh.nhom01_www.route.repository.RouteRepository;
+import vn.edu.iuh.nhom01_www.trip.dto.TripRequest;
 import vn.edu.iuh.nhom01_www.trip.model.Trip;
 import vn.edu.iuh.nhom01_www.trip.repository.TripRepository;
 import vn.edu.iuh.nhom01_www.trip.service.TripBookingAvailabilityService;
@@ -21,7 +22,9 @@ import vn.edu.iuh.nhom01_www.vehicle.repository.VehicleRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -29,9 +32,9 @@ public class TripServiceImpl implements TripService {
 
     private final TripRepository tripRepository;
     private final BookingRepository bookingRepository;
-    private final TripBookingAvailabilityService tripBookingAvailabilityService;
     private final RouteRepository routeRepository;
     private final VehicleRepository vehicleRepository;
+    private final TripBookingAvailabilityService tripBookingAvailabilityService;
 
     @Override
     @Transactional
@@ -113,7 +116,8 @@ public class TripServiceImpl implements TripService {
 
     @Override
     public Trip getTripById(Long id) {
-        Trip trip = tripRepository.findById(id).orElseThrow(() -> new CustomException("Trip not found", HttpStatus.NOT_FOUND));
+        Trip trip = tripRepository.findById(id)
+                .orElseThrow(() -> new CustomException("Trip not found", HttpStatus.NOT_FOUND));
         populateAvailableSeats(trip);
         return trip;
     }
@@ -126,27 +130,39 @@ public class TripServiceImpl implements TripService {
         trip.setPosBookingOpen(tripBookingAvailabilityService.isPosBookingOpen(trip));
     }
 
+    private static final Set<String> VALID_STATUSES = Set.of("PENDING", "RUNNING", "COMPLETED", "CANCELLED");
+    private static final DateTimeFormatter CONFLICT_TIME_FMT = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+
     @Override
     @Transactional
-    public Trip createTrip(vn.edu.iuh.nhom01_www.trip.dto.TripRequest req) {
+    public Trip createTrip(TripRequest req) {
         Route route = routeRepository.findById(req.getRouteId())
                 .orElseThrow(() -> new CustomException("Route not found", HttpStatus.NOT_FOUND));
         Vehicle vehicle = vehicleRepository.findById(req.getVehicleId())
                 .orElseThrow(() -> new CustomException("Vehicle not found", HttpStatus.NOT_FOUND));
+
+        String tripStatus = (req.getStatus() != null && !req.getStatus().isBlank())
+                ? req.getStatus().trim().toUpperCase()
+                : "PENDING";
+        validateStatusValue(tripStatus);
+        validateVehicleScheduleConflict(vehicle, route, req.getDepartureTime(), tripStatus, null);
 
         Trip trip = Trip.builder()
                 .route(route)
                 .vehicle(vehicle)
                 .departureTime(req.getDepartureTime())
                 .price(req.getPrice())
-                .status(req.getStatus() != null ? req.getStatus() : "PENDING")
+                .status(tripStatus)
                 .build();
-        return tripRepository.save(trip);
+
+        Trip saved = tripRepository.save(trip);
+        populateAvailableSeats(saved);
+        return saved;
     }
 
     @Override
     @Transactional
-    public Trip updateTrip(Long id, vn.edu.iuh.nhom01_www.trip.dto.TripRequest req) {
+    public Trip updateTrip(Long id, TripRequest req) {
         Trip trip = tripRepository.findById(id)
                 .orElseThrow(() -> new CustomException("Trip not found", HttpStatus.NOT_FOUND));
         Route route = routeRepository.findById(req.getRouteId())
@@ -154,20 +170,113 @@ public class TripServiceImpl implements TripService {
         Vehicle vehicle = vehicleRepository.findById(req.getVehicleId())
                 .orElseThrow(() -> new CustomException("Vehicle not found", HttpStatus.NOT_FOUND));
 
+        String nextStatus = trip.getStatus();
+        if (req.getStatus() != null && !req.getStatus().isBlank()) {
+            nextStatus = req.getStatus().trim().toUpperCase();
+            validateStatusTransition(trip.getStatus(), nextStatus);
+        }
+
+        validateVehicleScheduleConflict(vehicle, route, req.getDepartureTime(), nextStatus, id);
+
         trip.setRoute(route);
         trip.setVehicle(vehicle);
         trip.setDepartureTime(req.getDepartureTime());
         trip.setPrice(req.getPrice());
-        if (req.getStatus() != null) {
-            trip.setStatus(req.getStatus());
-        }
-        return tripRepository.save(trip);
+        trip.setStatus(nextStatus);
+
+        Trip updated = tripRepository.save(trip);
+        populateAvailableSeats(updated);
+        return updated;
     }
 
     @Override
+    @Transactional
     public Trip updateTripStatus(Long id, String status) {
         Trip trip = getTripById(id);
-        trip.setStatus(status);
-        return tripRepository.save(trip);
+        String nextStatus = (status != null && !status.isBlank()) ? status.trim().toUpperCase() : "";
+        validateStatusTransition(trip.getStatus(), nextStatus);
+        trip.setStatus(nextStatus);
+        Trip updated = tripRepository.save(trip);
+        populateAvailableSeats(updated);
+        return updated;
+    }
+
+    private void validateStatusValue(String status) {
+        if (status == null || !VALID_STATUSES.contains(status)) {
+            throw new CustomException(
+                    "Trạng thái chuyến xe không hợp lệ. Chỉ chấp nhận: PENDING, RUNNING, COMPLETED, CANCELLED.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+    }
+
+    private void validateStatusTransition(String currentStatus, String nextStatus) {
+        validateStatusValue(nextStatus);
+        if (currentStatus == null || currentStatus.isBlank() || currentStatus.equalsIgnoreCase(nextStatus)) {
+            return;
+        }
+        String current = currentStatus.trim().toUpperCase();
+        if ("COMPLETED".equals(current)) {
+            throw new CustomException(
+                    "Chuyến xe đã hoàn tất (COMPLETED), không thể chuyển sang trạng thái khác.",
+                    HttpStatus.CONFLICT
+            );
+        }
+        if ("CANCELLED".equals(current)) {
+            throw new CustomException(
+                    "Chuyến xe đã bị hủy (CANCELLED), không thể chuyển sang trạng thái khác.",
+                    HttpStatus.CONFLICT
+            );
+        }
+        if ("RUNNING".equals(current) && "PENDING".equals(nextStatus)) {
+            throw new CustomException(
+                    "Chuyến xe đang chạy (RUNNING), không thể chuyển ngược về Chờ khởi hành (PENDING).",
+                    HttpStatus.CONFLICT
+            );
+        }
+    }
+
+    private static final int DEFAULT_DURATION_MINUTES = 180;
+
+    private int resolveRouteDurationMinutes(Route route) {
+        return (route != null && route.getDurationMinutes() != null && route.getDurationMinutes() > 0)
+                ? route.getDurationMinutes()
+                : DEFAULT_DURATION_MINUTES;
+    }
+
+    private void validateVehicleScheduleConflict(Vehicle vehicle, Route route, LocalDateTime departureTime, String status, Long excludeTripId) {
+        if (vehicle == null || vehicle.getId() == null || departureTime == null) {
+            return;
+        }
+        if ("CANCELLED".equalsIgnoreCase(status) || "COMPLETED".equalsIgnoreCase(status)) {
+            return;
+        }
+
+        LocalDateTime newStart = departureTime;
+        LocalDateTime newEnd = departureTime.plusMinutes(resolveRouteDurationMinutes(route));
+
+        List<Trip> activeTrips = tripRepository.findActiveTripsByVehicleId(vehicle.getId(), excludeTripId);
+        if (activeTrips == null || activeTrips.isEmpty()) {
+            return;
+        }
+
+        for (Trip existing : activeTrips) {
+            if (existing.getDepartureTime() == null) {
+                continue;
+            }
+            LocalDateTime existingStart = existing.getDepartureTime();
+            LocalDateTime existingEnd = existingStart.plusMinutes(resolveRouteDurationMinutes(existing.getRoute()));
+
+            boolean overlaps = !newStart.isAfter(existingEnd) && !existingStart.isAfter(newEnd);
+            if (overlaps) {
+                String conflictTime = existingStart.format(CONFLICT_TIME_FMT);
+                String plate = vehicle.getLicensePlate() != null ? vehicle.getLicensePlate() : ("#" + vehicle.getId());
+                throw new CustomException(
+                        "Xe " + plate + " bị trùng lịch với chuyến #" + existing.getId()
+                                + " (khởi hành lúc " + conflictTime + "). Vui lòng chọn xe khác hoặc khung giờ khác.",
+                        HttpStatus.CONFLICT
+                );
+            }
+        }
     }
 }
