@@ -27,7 +27,7 @@ spring:
 
   data:
     redis:
-      host: localhost
+      host: ${REDIS_HOST:localhost}
       port: 6379
   sql:
     init:
@@ -57,7 +57,7 @@ spring.ai:
     # docker/postgres/migrations/002-create-vector-store.sql has been applied.
     type: none
   openai:
-    api-key: ${OPENAI_API_KEY}
+    api-key: ${OPENAI_API_KEY:sk-demo-placeholder}
     chat:
       model: gpt-4o-mini
       
