@@ -1,129 +1,88 @@
-# 🚌 VEXE - Online Bus Ticket Booking System (Backend)
+# 🚌 VEXE — Hệ Thống Đặt Vé Xe Khách Trực Tuyến (Backend)
 
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.1.2-brightgreen.svg)
-![Java](https://img.shields.io/badge/Java-17%2B-blue.svg)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-blue.svg)
-![Redis](https://img.shields.io/badge/Redis-Latest-red.svg)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-brightgreen.svg)
+![Java](https://img.shields.io/badge/Java-17%2B%20(21)-blue.svg)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-blue.svg)
+![Redis](https://img.shields.io/badge/Redis-7-red.svg)
+![Swagger](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D.svg)
 
-> **Sinh viên thực hiện:** Lưu Trung Nghĩa - MSSV: 21058181  
-> **Môn học:** Đăng ký đề tài WWW  
-> **Mô tả:** Backend API cung cấp nền tảng xử lý nghiệp vụ cốt lõi cho Hệ thống Đặt Vé Xe Khách trực tuyến (VEXE).
-
----
-
-## 🌟 Tính Năng Nổi Bật (Key Features)
-
-* **Multi-role RBAC (Dynamic Permissions)**: Hệ thống bảo mật nâng cao sử dụng Spring Security & JWT, phân quyền động tới từng `Permission` cho các Role (`ADMIN`, `STAFF`, `CUSTOMER`).
-* **Text-to-SQL AI Chatbot**: Tích hợp Spring AI (OpenAI API) cho phép khách hàng tra cứu chuyến đi, giờ giấc bằng ngôn ngữ tự nhiên, AI tự động map thành câu truy vấn SQL thông qua `TableMetadata`.
-* **5-Minute Seat Hold Logic**: Xử lý logic giữ ghế an toàn trong 5 phút khi khách hàng đang ở màn hình thanh toán. Giải phóng ghế tự động nếu hết thời gian hoặc thanh toán thất bại.
-* **Async Email OTP**: Tích hợp Redis và Spring Mail để xử lý xác thực OTP qua Email bất đồng bộ, mang lại trải nghiệm mượt mà không làm tắc nghẽn luồng đăng ký.
+> **Đồ án môn học:** Lập trình WWW (Java) — **Nhóm 01** (Khoa CNTT, ĐH Công nghiệp TP.HCM)  
+> **Mô tả:** Backend REST API xử lý đặt vé chống trùng ghế (Redis Lock), thanh toán & xuất vé QR ZXing, tìm kiếm & tư vấn Chatbot RAG (`pgvector` + Spring AI), theo dõi hành vi khách hàng (`Tracking` + `Recommendation` 6 nhóm khách), phân quyền chi tiết 27 quyền CRUD và báo cáo đối soát.
 
 ---
 
-## 🛠️ Công Nghệ Sử Dụng (Tech Stack)
+## 🌟 Tính Năng & Kiến Trúc Cốt Lõi
 
-* **Core Framework:** Java 17+, Spring Boot
-* **Security:** Spring Security, JWT (JSON Web Tokens)
-* **Database & ORM:** PostgreSQL, Hibernate, Spring Data JPA
-* **Caching & Temp Storage:** Redis (Dùng cho OTP và Hold Seat Cache)
-* **AI Integration:** Spring AI, OpenAI API
-
----
-
-## ⚙️ Yêu Cầu Môi Trường (Prerequisites)
-
-Để chạy dự án, bạn cần cài đặt sẵn:
-* **Java 17** hoặc mới hơn.
-* **Maven** (hoặc sử dụng wrapper `mvnw` đi kèm).
-* **PostgreSQL** (chạy trên port 5432).
-* **Redis** (chạy trên port 6379).
+- **Kiến trúc 3 tầng chuẩn mực:** `Controller` → `Service` → `Repository` với Spring Security + JWT (Access + Refresh Token, thu hồi phiên khi đổi quyền) và `@ControllerAdvice` xử lý lỗi tập trung.
+- **Giữ chỗ Redis 5 phút (`SeatHoldRedisServiceImpl`):** Dùng `setIfAbsent` nguyên tử kết hợp hoàn tác toàn bộ nếu trùng ghế trong đơn nhiều chỗ.
+- **Vector AI & Chatbot RAG (`aivector`, `chatbot`):** Dùng chung PostgreSQL (`pgvector` 1536 chiều, chỉ mục HNSW Cosine), lọc cứng chiều đi–đến tiếng Việt (`VietnameseLocationNormalizer`), tường lửa chặn câu hỏi nhạy cảm & điều phối 6 intent.
+- **Tracking & Gợi ý (`tracking`, `recommendation`):** Phân biệt `ONLINE ≤ 2p` / `IDLE 2–5p` / `OFFLINE > 5p`, gộp phiên vãng lai, tách hành trình A–Z theo 3 quy tắc, chấm điểm lai `0.60 × Persona + 0.40 × pgvector` + Dual-Anchor GPS.
+- **Phân quyền 27 quyền CRUD × 8 phân hệ & Báo cáo:** Kiểm tra quyền trên từng API (`@PreAuthorize`) và lưu vết `AuditLog` qua Hibernate Listener.
 
 ---
 
-## 🚀 Hướng Dẫn Cài Đặt (Environment Setup)
+## ⚙️ Yêu Cầu Môi Trường
 
-> **Lưu ý bảo mật:** File `src/main/resources/application.yml` chứa thông tin nhạy cảm (như OpenAI API Key, mật khẩu DB) nên đã được đưa vào `.gitignore` để không bị push lên GitHub. Bạn cần tự tạo file `application.yml` này tại local của mình theo mẫu sau:
-
-Bạn cần cấu hình các thông số hệ thống trong file `src/main/resources/application.yml`:
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:postgresql://localhost:6666/busbooking
-    username: <your_db_username>
-    password: <your_db_password>
-  
-  data:
-    redis:
-      host: localhost
-      port: 6379
-
-  mail:
-    host: smtp.gmail.com
-    port: 587
-    username: <your_email>
-    password: <your_app_password>
-
-  ai:
-    openai:
-      api-key: <your_openai_api_key>
-
-jwt:
-  secret: <your_256_bit_jwt_secret_key>
-  expiration: 86400000
-```
+- **Java 17** hoặc **Java 21** (khuyên dùng Java 21)
+- **Docker & Docker Compose** *(để khởi chạy PostgreSQL `pgvector` + Redis chỉ bằng 1 lệnh)*
+- **Maven** *(hoặc dùng sẵn wrapper `.\mvnw.cmd` / `./mvnw` trong repo)*
 
 ---
 
-## 💻 Hướng Dẫn Chạy Dự Án (Run Instructions)
+## 🚀 Hướng Dẫn Cài Đặt & Chạy Nhanh (Clone về là chạy được)
 
-**1. Tạo database trong PostgreSQL:**
-```sql
-CREATE DATABASE busbooking;
-```
-
-**2. Chạy ứng dụng bằng Maven:**
-Mở terminal tại thư mục gốc của project (chứa file `pom.xml`):
+### Bước 1: Khởi chạy PostgreSQL (`pgvector`) & Redis bằng Docker
+Mở terminal tại thư mục gốc `Nhom01_WWW_Backend`:
 ```bash
-# Đối với Windows:
-.\mvnw spring-boot:run
+docker compose up -d postgres_db_local redis_local
+```
+- PostgreSQL (`pgvector:0.8.7-pg16`) lắng nghe tại cổng **`6666`** (DB: `busbooking`, user/pass: `postgres` / `postgres`).
+- Redis lắng nghe tại cổng **`6379`**.
 
-# Đối với MacOS/Linux:
+### Bước 2: Tạo file cấu hình `application.yml`
+Sao chép file mẫu `src/main/resources/application.example.yml` thành `src/main/resources/application.yml`:
+```bash
+# Windows PowerShell
+Copy-Item src/main/resources/application.example.yml src/main/resources/application.yml
+
+# macOS / Linux
+cp src/main/resources/application.example.yml src/main/resources/application.yml
+```
+*(Nếu dùng tính năng Chatbot/Embedding OpenAI, đặt biến môi trường `OPENAI_API_KEY` hoặc điền vào `application.yml`.)*
+
+### Bước 3: Chạy ứng dụng Spring Boot
+```bash
+# Windows
+.\mvnw.cmd spring-boot:run
+
+# macOS / Linux
 ./mvnw spring-boot:run
 ```
-
-Hệ thống sẽ tự động khởi động tại: `http://localhost:8080`
+Khi khởi động lần đầu, `DataSeeder` và `DemoPersonaDataSeeder` sẽ tự động tạo dữ liệu mẫu (tài khoản, phân quyền, tuyến đường, xe, ghế, chuyến xe).
 
 ---
 
-## 🧪 Tạo Dữ Liệu Mẫu (Data Seeder) & Khắc Phục Lỗi
+## 📚 Tài Liệu API (Swagger / OpenAPI) & Postman
 
-Hệ thống cung cấp sẵn cơ chế `DataSeeder` để reset database và tự động sinh dữ liệu mẫu (Role, Permission khớp chuẩn `@PreAuthorize`, Tài khoản, Chuyến xe, v.v.).
-**Lưu ý quan trọng:** Seeder đã được cấu hình **KHÔNG tự động chạy** khi khởi động Backend (để tránh vô tình xóa mất dữ liệu đang làm việc).
+- **Swagger UI:** http://localhost:8080/swagger-ui/index.html
+- **OpenAPI JSON:** http://localhost:8080/v3/api-docs
+- **Postman Collection:** Import file `docs/postman/VEXE_API.postman_collection.json` và environment `docs/postman/VEXE_Local.postman_environment.json`.
 
-**Để chạy Seeder (Reset toàn bộ DB), mở terminal mới và chạy:**
-```bash
-.\mvnw spring-boot:run "-Dspring-boot.run.arguments=--seed"
-```
-*(Sau khi thấy log báo thành công, bạn nhấn `Ctrl + C` để thoát)*
-
-**Các tài khoản test có sẵn sau khi seed:**
-
-| Quyền hạn | Email | Mật khẩu |
+### Tài khoản Demo có sẵn
+| Vai trò | Email | Mật khẩu |
 | :--- | :--- | :--- |
-| **Admin** | `admin@vexe.vn` | `password123` |
-| **Staff** | `staff@vexe.vn` | `password123` |
-| **Khách hàng** | `khach1@gmail.com` | `password123` |
+| **Admin (Toàn quyền)** | `admin@vexe.vn` | `123456` |
+| **Nhân viên điều phối** | `staff3@vexe.vn` | `123456` |
+| **Khách hàng** | `luutrungnghia19012003@gmail.com` | `123456` |
 
-> *Lưu ý: Mật khẩu đã được băm (hash) cẩn thận trong cơ sở dữ liệu.*
+---
 
-**Mã vé cố định để test app soát vé sau khi seed:**
+## 🧪 Chạy Kiểm Thử Tự Động
 
-| Mã vé | Trường hợp |
-| :--- | :--- |
-| `QR-VALID-TODAY` | Đã thanh toán, trạng thái `ISSUED` (tương đương chưa dùng), khởi hành hôm nay |
-| `QR-ALREADY-USED` | Vé đã dùng, có `usedAt` |
-| `QR-UNPAID` | Booking đang `PENDING_PAYMENT` |
-| `QR-WRONG-DAY` | Đã thanh toán nhưng khởi hành ngày mai |
+```bash
+# Chạy toàn bộ unit & integration test
+.\mvnw.cmd test
 
-Backend lắng nghe trên `0.0.0.0:8080`. Khi test từ điện thoại, dùng IP LAN của máy chạy Backend, ví dụ `http://192.168.1.10:8080`, không dùng `localhost`.
+# Chạy riêng bộ test Controller (MockMvc)
+.\mvnw.cmd -Dtest="*ControllerTest" test
+```

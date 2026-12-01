@@ -1,8 +1,10 @@
 spring:
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:ai-vector}
   application:
     name: busbooking
   datasource:
-    url: jdbc:postgresql://localhost:6666/busbooking
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:6666}/busbooking
     username: postgres
     password: postgres
     driver-class-name: org.postgresql.Driver

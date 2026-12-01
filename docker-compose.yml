@@ -56,7 +56,6 @@ services:
 volumes:
   postgres_data:
     name: nhom01_www_backend_postgres_data
-    external: true
 
 networks:
   busbooking-network:

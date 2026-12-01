@@ -504,11 +504,12 @@ class TicketCancellationTest {
     void test19_CancelBookingTpHcmToPleikuDate2111NotBooking21() {
         // Setup Pleiku route and booking #7632
         Route routePleiku = Route.builder().id(99L).departureLocation("TP. Hồ Chí Minh").arrivalLocation("Pleiku").build();
+        LocalDate futureDate = LocalDate.now().plusDays(10);
         Trip tripPleiku = Trip.builder()
                 .id(3099L)
                 .route(routePleiku)
                 .vehicle(mockVehicle)
-                .departureTime(LocalDateTime.of(2026, 11, 21, 20, 0))
+                .departureTime(futureDate.atTime(20, 0))
                 .price(new BigDecimal("350000"))
                 .status("ACTIVE")
                 .build();
@@ -541,16 +542,17 @@ class TicketCancellationTest {
         when(bookingRepository.findByIdAndCustomerId(7632L, mockCustomer.getId())).thenReturn(Optional.of(booking7632));
         when(paymentRepository.findByBookingId(7632L)).thenReturn(Optional.of(payment7632));
 
-        // 1. Verify intent parsing prevents bare "21" in date from becoming targetBookingId
-        CancellationIntent intent = intentParser.parse("Hủy vé TP.HCM đến Pleiku ngày 21/11", null);
-        assertThat(intent.getTargetBookingId()).isNull(); // Must NOT hallucinate booking #21!
-        assertThat(intent.getDateKeyword()).isEqualTo(LocalDate.of(2026, 11, 21));
+        // 1. Verify intent parsing prevents bare day in date from becoming targetBookingId
+        String futureDdMm = String.format("%02d/%02d", futureDate.getDayOfMonth(), futureDate.getMonthValue());
+        CancellationIntent intent = intentParser.parse("Hủy vé TP.HCM đến Pleiku ngày " + futureDdMm, null);
+        assertThat(intent.getTargetBookingId()).isNull(); // Must NOT hallucinate booking ID from day number!
+        assertThat(intent.getDateKeyword()).isEqualTo(futureDate);
         assertThat(intent.getDepartureKeyword()).containsIgnoringCase("HCM");
         assertThat(intent.getDestinationKeyword()).contains("Pleiku");
 
         // 2. Verify assistCancellation accurately finds booking #7632 and generates preview
         ChatbotRequest request = new ChatbotRequest();
-        request.setQuestion("Hủy vé TP.HCM đến Pleiku ngày 21/11");
+        request.setQuestion("Hủy vé TP.HCM đến Pleiku ngày " + futureDdMm);
         Map<String, Object> response = assistantService.assistCancellation(request, mockCustomer.getEmail());
 
         assertThat(response.get("status")).isEqualTo("PREVIEW_REQUIRED");
@@ -566,11 +568,12 @@ class TicketCancellationTest {
     @DisplayName("Scenario 20: Người dùng yêu cầu 'Kiểm tra các vé đang có hiệu lực của tôi' -> Liệt kê vé, không hỏi điểm đi")
     void test20_CheckValidTicketsListsBookingsWithoutAskingDeparture() {
         Route routePleiku = Route.builder().id(99L).departureLocation("TP. Hồ Chí Minh").arrivalLocation("Pleiku").build();
+        LocalDate futureDate = LocalDate.now().plusDays(10);
         Trip tripPleiku = Trip.builder()
                 .id(3099L)
                 .route(routePleiku)
                 .vehicle(mockVehicle)
-                .departureTime(LocalDateTime.of(2026, 11, 21, 20, 0))
+                .departureTime(futureDate.atTime(20, 0))
                 .price(new BigDecimal("350000"))
                 .status("ACTIVE")
                 .build();

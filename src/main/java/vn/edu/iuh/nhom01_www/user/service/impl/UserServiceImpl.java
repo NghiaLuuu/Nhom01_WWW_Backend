@@ -47,15 +47,6 @@ public class UserServiceImpl implements UserService {
     private final CancellationFinancialRecordRepository cancellationFinancialRecordRepository;
 
     @Override
-    public Object register(RegisterRequest request) { return null; }
-
-    @Override
-    public Object verifyOtp(VerifyOtpRequest request) { return null; }
-
-    @Override
-    public String login(LoginRequest request) { return "jwt-token"; }
-
-    @Override
     public List<Staff> getAllStaffs() {
         return staffRepository.findAll();
     }
@@ -272,18 +263,4 @@ public class UserServiceImpl implements UserService {
                 "simulatedRefunds", cancellationFinancialRecordRepository.sumRefunds(),
                 "cancellationByBooking", cancellationByBooking);
     }
-
-    // --- OTHER STUBS ---
-    public List<Route> getAllRoutes() { return Collections.emptyList(); }
-    public Route getRouteById(Long id) { return null; }
-    public Route createRoute(RouteRequest request) { return null; }
-    public Route updateRoute(Long id, RouteRequest request) { return null; }
-    public void deleteRoute(Long id) {}
-
-    public List<Vehicle> getAllVehicles() { return Collections.emptyList(); }
-    public Vehicle createVehicle(VehicleRequest request) { return null; }
-    public Vehicle updateVehicle(Long id, VehicleRequest request) { return null; }
-    public void deleteVehicle(Long id) {}
-
-    public Object ask(ChatbotRequest request) { return null; }
 }
