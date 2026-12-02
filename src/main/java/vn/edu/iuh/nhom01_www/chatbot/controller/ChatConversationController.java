@@ -3,6 +3,7 @@ package vn.edu.iuh.nhom01_www.chatbot.controller;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.iuh.nhom01_www.chatbot.service.ChatConversationStore;
@@ -13,6 +14,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/chatbot/conversations")
 @RequiredArgsConstructor
+@PreAuthorize("isAuthenticated()")
 public class ChatConversationController {
     private final ChatConversationStore store;
 
