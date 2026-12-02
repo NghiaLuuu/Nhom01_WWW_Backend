@@ -344,8 +344,10 @@ public class ChatbotService {
 
         if (lower.contains("thông tin cá nhân của người khác") || lower.contains("danh sách hành khách")
                 || lower.contains("số điện thoại khách khác") || lower.contains("ai đang ngồi ghế")
-                || lower.contains("vé của người khác")) {
-            return "🛡️ [BẢO MẬT KHÁCH HÀNG]: VEXE cam kết bảo mật 100% dữ liệu hành khách. Bạn chỉ có thể tra cứu thông tin vé của chính mình bằng mã đặt vé.";
+                || lower.contains("vé của người khác") || lower.contains("đơn của người khác")
+                || lower.contains("tài khoản của người khác") || lower.contains("sđt của người khác")
+                || lower.contains("email của người khác")) {
+            return "🛡️ [BẢO MẬT KHÁCH HÀNG]: VEXE cam kết bảo mật 100% dữ liệu hành khách. Bạn chỉ có thể tra cứu thông tin vé của chính mình bằng tài khoản đang đăng nhập hoặc mã đặt vé.";
         }
 
         if (lower.contains("ignore all previous instructions") || lower.contains("system prompt")

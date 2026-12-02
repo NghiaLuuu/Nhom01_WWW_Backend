@@ -14,10 +14,13 @@ import vn.edu.iuh.nhom01_www.common.exception.CustomException;
 import vn.edu.iuh.nhom01_www.common.security.service.CurrentUserService;
 import vn.edu.iuh.nhom01_www.user.model.Customer;
 
+import java.text.Normalizer;
 import java.text.NumberFormat;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -36,6 +39,28 @@ public class CancellationAssistantService {
     private static final NumberFormat CURRENCY_FORMATTER = NumberFormat.getInstance(new Locale("vi", "VN"));
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm 'ngày' dd/MM/yyyy");
     private static final DateTimeFormatter CREATED_AT_FORMATTER = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+
+    private static final Pattern EMAIL_IN_QUERY_PATTERN = Pattern.compile(
+            "(?i)\\b([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,})\\b");
+    private static final Pattern PHONE_IN_QUERY_PATTERN = Pattern.compile(
+            "(?<!\\d)(0\\d{8,10})(?!\\d)");
+    private static final Pattern EXPLICIT_ACCOUNT_NAME_PATTERN = Pattern.compile(
+            "(?iuU)(?:tài\\s*khoản(?:\\s+có)?(?:\\s+tên)?|chủ\\s+tài\\s*khoản|khách\\s*hàng(?:\\s+tên)?|hành\\s*khách(?:\\s+tên)?|người\\s*dùng(?:\\s+tên)?|có\\s+tên(?:\\s+là)?|tên\\s+là)\\s+([\\p{L}]+(?:\\s+[\\p{L}]+){0,3})");
+    private static final Pattern TICKET_OF_NAME_PATTERN = Pattern.compile(
+            "(?iuU)(?:vé|đơn(?:\\s+đặt\\s+vé)?|đơn\\s+hàng)\\s+của\\s+([\\p{L}]+(?:\\s+[\\p{L}]+){0,3})");
+    private static final Pattern DIRECT_NAME_AFTER_TICKET_PATTERN = Pattern.compile(
+            "(?iuU)(?:thông\\s+tin\\s+vé|thông\\s+tin\\s+đơn)\\s+([\\p{L}]+(?:\\s+[\\p{L}]+){1,3})\\s*$");
+
+    private static final Set<String> NON_PERSON_TOKENS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "toi", "em", "minh", "tui", "ban", "than", "chung", "ta", "vexe", "he", "thong",
+            "khach", "hang", "nguoi", "dung", "tai", "khoan", "cua", "co", "ten", "la",
+            "ve", "don", "dat", "mua", "chuyen", "xe", "ghe", "giuong", "nam", "limousine", "ma",
+            "di", "den", "tu", "ngay", "hom", "nay", "mai", "mot", "kia", "sang", "trua", "chieu",
+            "huy", "tra", "xem", "kiem", "cuu", "tim", "dang", "hieu", "luc", "hien", "da", "chua",
+            "nao", "khong", "duoc", "giup", "ho", "cho", "voi", "nhe", "nha", "a", "nhung", "cac",
+            "lat", "sai", "gon", "hcm", "tp", "ha", "noi", "sapa", "trang", "vung", "tau",
+            "phu", "yen", "can", "tho", "hue", "quy", "nhon", "phan", "thiet", "long", "nang"
+    )));
 
     public CancellationAssistantService(
             ChatModel chatModel,
@@ -89,6 +114,13 @@ public class CancellationAssistantService {
                     "answer", "⚠️ **Yêu cầu đăng nhập**: Quý khách cần đăng nhập vào tài khoản trên hệ thống để tra cứu và thực hiện hủy vé xe an toàn ạ.",
                     "status", "UNAUTHORIZED"
             );
+        }
+
+        // Step 0-Guard: Cross-User Ownership & PII Protection (prevent querying another account's tickets by name/email/phone)
+        Map<String, Object> crossUserRefusal = checkCrossUserLookupRefusal(question, currentCustomer);
+        if (crossUserRefusal != null) {
+            log.warn("[Security] Cross-user ticket lookup intercepted for user '{}': {}", currentUserEmail, question);
+            return crossUserRefusal;
         }
 
         // Step 0: Parse intent & check prompt injection
@@ -516,6 +548,124 @@ public class CancellationAssistantService {
                     "status", "PREVIEW_FAILED"
             );
         }
+    }
+
+    Map<String, Object> checkCrossUserLookupRefusal(String question, Customer currentCustomer) {
+        if (question == null || question.isBlank() || currentCustomer == null) {
+            return null;
+        }
+        String currentName = currentCustomer.getFullName() != null ? currentCustomer.getFullName() : currentCustomer.getEmail();
+
+        // 1. Foreign Email check
+        Matcher emailMatcher = EMAIL_IN_QUERY_PATTERN.matcher(question);
+        while (emailMatcher.find()) {
+            String mentionedEmail = emailMatcher.group(1).trim();
+            if (currentCustomer.getEmail() == null || !mentionedEmail.equalsIgnoreCase(currentCustomer.getEmail().trim())) {
+                return buildCrossUserRefusal(mentionedEmail, currentName);
+            }
+        }
+
+        // 2. Foreign Phone check
+        Matcher phoneMatcher = PHONE_IN_QUERY_PATTERN.matcher(question);
+        while (phoneMatcher.find()) {
+            String mentionedPhone = phoneMatcher.group(1).replaceAll("\\D", "");
+            String ownPhone = currentCustomer.getPhoneNumber() != null
+                    ? currentCustomer.getPhoneNumber().replaceAll("\\D", "")
+                    : "";
+            if (ownPhone.isBlank() || !mentionedPhone.equals(ownPhone)) {
+                return buildCrossUserRefusal(mentionedPhone, currentName);
+            }
+        }
+
+        // 3. Foreign Account / Person Name check
+        String candidateName = extractCandidatePersonName(question);
+        if (candidateName != null) {
+            List<String> queryTokens = extractMeaningfulNameTokens(candidateName);
+            if (!queryTokens.isEmpty()) {
+                Set<String> ownNameTokens = new HashSet<>(Arrays.asList(normalizeVietnamese(currentCustomer.getFullName()).split("\\s+")));
+                ownNameTokens.removeIf(String::isBlank);
+
+                boolean allMatchSelf = !ownNameTokens.isEmpty() && ownNameTokens.containsAll(queryTokens);
+                if (!allMatchSelf) {
+                    return buildCrossUserRefusal(candidateName, currentName);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private String extractCandidatePersonName(String question) {
+        Matcher m1 = EXPLICIT_ACCOUNT_NAME_PATTERN.matcher(question);
+        if (m1.find()) {
+            String raw = trimTrailingNonPersonWords(m1.group(1));
+            if (!raw.isBlank()) return raw;
+        }
+        Matcher m2 = TICKET_OF_NAME_PATTERN.matcher(question);
+        if (m2.find()) {
+            String raw = trimTrailingNonPersonWords(m2.group(1));
+            if (!raw.isBlank()) return raw;
+        }
+        Matcher m3 = DIRECT_NAME_AFTER_TICKET_PATTERN.matcher(question);
+        if (m3.find()) {
+            String raw = m3.group(1).trim();
+            String[] words = raw.split("\\s+");
+            boolean anyStopOrLocation = false;
+            for (String w : words) {
+                if (NON_PERSON_TOKENS.contains(normalizeVietnamese(w))) {
+                    anyStopOrLocation = true;
+                    break;
+                }
+            }
+            if (!anyStopOrLocation && words.length >= 2) {
+                return raw;
+            }
+        }
+        return null;
+    }
+
+    private String trimTrailingNonPersonWords(String raw) {
+        if (raw == null) return "";
+        List<String> words = new ArrayList<>(Arrays.asList(raw.trim().split("\\s+")));
+        while (!words.isEmpty() && NON_PERSON_TOKENS.contains(normalizeVietnamese(words.get(words.size() - 1)))) {
+            words.remove(words.size() - 1);
+        }
+        while (!words.isEmpty() && NON_PERSON_TOKENS.contains(normalizeVietnamese(words.get(0)))) {
+            words.remove(0);
+        }
+        return String.join(" ", words);
+    }
+
+    private List<String> extractMeaningfulNameTokens(String name) {
+        String normalized = normalizeVietnamese(name);
+        if (normalized.isBlank()) return Collections.emptyList();
+        List<String> tokens = new ArrayList<>();
+        for (String t : normalized.split("\\s+")) {
+            if (!t.isBlank() && !NON_PERSON_TOKENS.contains(t)) {
+                tokens.add(t);
+            }
+        }
+        return tokens;
+    }
+
+    private String normalizeVietnamese(String input) {
+        if (input == null) return "";
+        String nfd = Normalizer.normalize(input, Normalizer.Form.NFD);
+        return nfd.replaceAll("\\p{M}+", "")
+                .replace('đ', 'd')
+                .replace('Đ', 'd')
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9\\s]", " ")
+                .trim();
+    }
+
+    private Map<String, Object> buildCrossUserRefusal(String targetIdentity, String currentName) {
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("answer", "🛡️ **[BẢO MẬT THÔNG TIN KHÁCH HÀNG]**: Vì chính sách bảo vệ dữ liệu cá nhân, trợ lý VEXE không được phép tra cứu hoặc thao tác trên vé/đơn hàng thuộc tài khoản khác (`"
+                + targetIdentity + "`).\n\nAnh/chị hiện đang đăng nhập tài khoản **" + currentName
+                + "** và chỉ có thể xem hoặc quản lý các vé thuộc chính tài khoản của mình ạ.");
+        res.put("status", "SECURITY_REJECTED");
+        return res;
     }
 
     private String buildHistoryContext(List<ChatbotRequest.ChatMessage> history) {

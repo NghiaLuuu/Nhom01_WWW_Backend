@@ -1,7 +1,7 @@
 package vn.edu.iuh.nhom01_www.payment.demo.processor;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -10,6 +10,7 @@ import vn.edu.iuh.nhom01_www.booking.model.Booking;
 import vn.edu.iuh.nhom01_www.booking.repository.BookingRepository;
 import vn.edu.iuh.nhom01_www.booking.service.SeatHoldRedisService;
 import vn.edu.iuh.nhom01_www.common.exception.CustomException;
+import vn.edu.iuh.nhom01_www.common.service.EmailService;
 import vn.edu.iuh.nhom01_www.common.util.QRCodeGenerator;
 import vn.edu.iuh.nhom01_www.payment.demo.dto.DemoPaymentConfirmResponse;
 import vn.edu.iuh.nhom01_www.payment.demo.dto.DemoPaymentQrResponse;
@@ -26,13 +27,33 @@ import java.util.*;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class DemoPaymentProcessor implements PaymentProcessor {
 
     private final BookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
     private final TicketRepository ticketRepository;
     private final SeatHoldRedisService seatHoldRedisService;
+    private final EmailService emailService;
+
+    @Autowired
+    public DemoPaymentProcessor(BookingRepository bookingRepository,
+                                PaymentRepository paymentRepository,
+                                TicketRepository ticketRepository,
+                                SeatHoldRedisService seatHoldRedisService,
+                                @Autowired(required = false) EmailService emailService) {
+        this.bookingRepository = bookingRepository;
+        this.paymentRepository = paymentRepository;
+        this.ticketRepository = ticketRepository;
+        this.seatHoldRedisService = seatHoldRedisService;
+        this.emailService = emailService;
+    }
+
+    public DemoPaymentProcessor(BookingRepository bookingRepository,
+                                PaymentRepository paymentRepository,
+                                TicketRepository ticketRepository,
+                                SeatHoldRedisService seatHoldRedisService) {
+        this(bookingRepository, paymentRepository, ticketRepository, seatHoldRedisService, null);
+    }
 
     @Value("${app.demo-payment.enabled:false}")
     private boolean demoPaymentEnabled;
@@ -230,10 +251,71 @@ public class DemoPaymentProcessor implements PaymentProcessor {
         // Release temporary Redis seat hold because seats are now permanently purchased in DB!
         seatHoldRedisService.releaseHoldByBookingId(bookingId);
 
+        // Send booking confirmation email asynchronously with full e-ticket details & inline QR codes
+        sendRichDemoBookingEmail(booking, finalTxnId);
+
         log.info("[DemoPayment:confirm] SUCCESS for booking #{}, issued {} tickets. Payment status=SIMULATED_PAID",
                 bookingId, ticketDtos.size());
 
         return buildSuccessResponse(booking, finalTxnId, "Mô phỏng thanh toán thành công! Vé điện tử đã được phát hành.");
+    }
+
+    private void sendRichDemoBookingEmail(Booking booking, String transactionId) {
+        if (emailService == null || booking == null || booking.getCustomer() == null
+                || booking.getCustomer().getEmail() == null || booking.getCustomer().getEmail().isBlank()
+                || booking.getTrip() == null || booking.getTrip().getRoute() == null) {
+            return;
+        }
+        try {
+            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
+            String departure = booking.getTrip().getRoute().getDepartureLocation();
+            String arrival = booking.getTrip().getRoute().getArrivalLocation();
+            String deptTime = booking.getTrip().getDepartureTime() != null
+                    ? booking.getTrip().getDepartureTime().format(fmt)
+                    : "N/A";
+            String arrivalTime = (booking.getTrip().getDepartureTime() != null && booking.getTrip().getRoute().getDurationMinutes() != null)
+                    ? booking.getTrip().getDepartureTime().plusMinutes(booking.getTrip().getRoute().getDurationMinutes()).format(fmt)
+                    : null;
+            String plate = booking.getTrip().getVehicle() != null ? booking.getTrip().getVehicle().getLicensePlate() : "N/A";
+            String type = booking.getTrip().getVehicle() != null ? booking.getTrip().getVehicle().getType() : "Tiêu chuẩn";
+            String priceFormatted = booking.getTotalPrice() != null ? CURRENCY_FORMATTER.format(booking.getTotalPrice()) : "0";
+
+            List<String> seatNames = new ArrayList<>();
+            List<EmailService.TicketEmailItem> ticketItems = new ArrayList<>();
+            if (booking.getTickets() != null) {
+                for (Ticket t : booking.getTickets()) {
+                    String seatLabel = t.getSeat() != null ? t.getSeat().getSeatName() : "";
+                    if (!seatLabel.isBlank()) seatNames.add(seatLabel);
+                    ticketItems.add(EmailService.TicketEmailItem.builder()
+                            .ticketCode(t.getTicketCode())
+                            .seatName(seatLabel)
+                            .priceFormatted(t.getPrice() != null ? CURRENCY_FORMATTER.format(t.getPrice()) : null)
+                            .qrCodeBase64(t.getQrCode())
+                            .build());
+                }
+            }
+
+            emailService.sendBookingConfirmationEmail(EmailService.BookingEmailPayload.builder()
+                    .toEmail(booking.getCustomer().getEmail())
+                    .customerName(booking.getCustomer().getFullName())
+                    .customerPhone(booking.getCustomer().getPhoneNumber())
+                    .bookingId(booking.getId())
+                    .bookingCode(booking.getBookingCode())
+                    .departure(departure)
+                    .destination(arrival)
+                    .departureTime(deptTime)
+                    .arrivalTime(arrivalTime)
+                    .licensePlate(plate)
+                    .vehicleType(type)
+                    .seatNames(String.join(", ", seatNames))
+                    .totalPrice(priceFormatted)
+                    .paymentMethod("Thanh toán Demo VEXE AI")
+                    .transactionId(transactionId)
+                    .tickets(ticketItems)
+                    .build());
+        } catch (Exception e) {
+            log.error("[DemoPayment] Lỗi khi gửi email xác nhận vé điện tử cho booking #{}: {}", booking.getId(), e.getMessage());
+        }
     }
 
     @Override

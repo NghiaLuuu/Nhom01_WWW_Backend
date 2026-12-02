@@ -199,32 +199,8 @@ public class PaymentServiceImpl implements PaymentService {
             bookingRepository.save(booking);
             seatHoldRedisService.releaseHoldByBookingId(bookingId);
 
-            // Send confirmation email
-            try {
-                String departure = booking.getTrip().getRoute().getDepartureLocation();
-                String arrival = booking.getTrip().getRoute().getArrivalLocation();
-                String deptTime = booking.getTrip().getDepartureTime().format(DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy"));
-                String plate = booking.getTrip().getVehicle().getLicensePlate();
-                String type = booking.getTrip().getVehicle().getType();
-                String seatsFormatted = String.join(", ", seatNames);
-                String priceFormatted = NumberFormat.getInstance(new Locale("vi", "VN")).format(booking.getTotalPrice());
-
-                emailService.sendBookingConfirmationEmail(
-                        booking.getCustomer().getEmail(),
-                        booking.getCustomer().getFullName(),
-                        booking.getId(),
-                        departure,
-                        arrival,
-                        deptTime,
-                        plate,
-                        type,
-                        seatsFormatted,
-                        priceFormatted,
-                        ticketCodes
-                );
-            } catch (Exception e) {
-                log.error("Lỗi khi gửi email xác nhận vé điện tử: {}", e.getMessage());
-            }
+            // Send confirmation email with full ticket details & inline QR codes
+            sendRichBookingEmail(booking, seatNames, "VNPAY", transactionNo);
 
         } else {
             // If payment failed / cancelled by user, cancel booking and release seats
@@ -290,36 +266,8 @@ public class PaymentServiceImpl implements PaymentService {
             bookingRepository.save(booking);
             seatHoldRedisService.releaseHoldByBookingId(bookingId);
 
-            // Send booking confirmation email asynchronously via SMTP
-            try {
-                if (booking.getCustomer() != null && booking.getCustomer().getEmail() != null && booking.getTrip() != null && booking.getTrip().getRoute() != null) {
-                    String departure = booking.getTrip().getRoute().getDepartureLocation();
-                    String arrival = booking.getTrip().getRoute().getArrivalLocation();
-                    String deptTime = booking.getTrip().getDepartureTime() != null
-                            ? booking.getTrip().getDepartureTime().format(DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy"))
-                            : "N/A";
-                    String plate = booking.getTrip().getVehicle() != null ? booking.getTrip().getVehicle().getLicensePlate() : "N/A";
-                    String type = booking.getTrip().getVehicle() != null ? booking.getTrip().getVehicle().getType() : "Tiêu chuẩn";
-                    String seatsFormatted = String.join(", ", seatNames);
-                    String priceFormatted = NumberFormat.getInstance(new Locale("vi", "VN")).format(booking.getTotalPrice());
-
-                    emailService.sendBookingConfirmationEmail(
-                            booking.getCustomer().getEmail(),
-                            booking.getCustomer().getFullName(),
-                            booking.getId(),
-                            departure,
-                            arrival,
-                            deptTime,
-                            plate,
-                            type,
-                            seatsFormatted,
-                            priceFormatted,
-                            ticketCodes
-                    );
-                }
-            } catch (Exception e) {
-                log.error("Lỗi khi gửi email xác nhận vé điện tử (webhook): {}", e.getMessage());
-            }
+            // Send booking confirmation email asynchronously via SMTP with full ticket details & inline QR codes
+            sendRichBookingEmail(booking, seatNames, "VNPAY", transactionId);
         } else {
             booking.cancelBooking();
             seatHoldRedisService.releaseHoldByBookingId(bookingId);
@@ -333,6 +281,64 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         return savedPayment;
+    }
+
+    private void sendRichBookingEmail(Booking booking, List<String> seatNames, String paymentMethod, String transactionId) {
+        try {
+            if (booking == null || booking.getCustomer() == null
+                    || booking.getCustomer().getEmail() == null || booking.getCustomer().getEmail().isBlank()
+                    || booking.getTrip() == null || booking.getTrip().getRoute() == null) {
+                return;
+            }
+            NumberFormat vnFormat = NumberFormat.getInstance(new Locale("vi", "VN"));
+            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
+            String departure = booking.getTrip().getRoute().getDepartureLocation();
+            String arrival = booking.getTrip().getRoute().getArrivalLocation();
+            String deptTime = booking.getTrip().getDepartureTime() != null
+                    ? booking.getTrip().getDepartureTime().format(fmt)
+                    : "N/A";
+            String arrivalTime = (booking.getTrip().getDepartureTime() != null && booking.getTrip().getRoute().getDurationMinutes() != null)
+                    ? booking.getTrip().getDepartureTime().plusMinutes(booking.getTrip().getRoute().getDurationMinutes()).format(fmt)
+                    : null;
+            String plate = booking.getTrip().getVehicle() != null ? booking.getTrip().getVehicle().getLicensePlate() : "N/A";
+            String type = booking.getTrip().getVehicle() != null ? booking.getTrip().getVehicle().getType() : "Tiêu chuẩn";
+            String seatsFormatted = String.join(", ", seatNames);
+            String priceFormatted = booking.getTotalPrice() != null ? vnFormat.format(booking.getTotalPrice()) : "0";
+
+            List<EmailService.TicketEmailItem> ticketItems = new ArrayList<>();
+            if (booking.getTickets() != null) {
+                for (Ticket t : booking.getTickets()) {
+                    ticketItems.add(EmailService.TicketEmailItem.builder()
+                            .ticketCode(t.getTicketCode())
+                            .seatName(t.getSeat() != null ? t.getSeat().getSeatName() : "")
+                            .priceFormatted(t.getPrice() != null ? vnFormat.format(t.getPrice()) : null)
+                            .qrCodeBase64(t.getQrCode())
+                            .build());
+                }
+            }
+
+            emailService.sendBookingConfirmationEmail(EmailService.BookingEmailPayload.builder()
+                    .toEmail(booking.getCustomer().getEmail())
+                    .customerName(booking.getCustomer().getFullName())
+                    .customerPhone(booking.getCustomer().getPhoneNumber())
+                    .bookingId(booking.getId())
+                    .bookingCode(booking.getBookingCode())
+                    .departure(departure)
+                    .destination(arrival)
+                    .departureTime(deptTime)
+                    .arrivalTime(arrivalTime)
+                    .licensePlate(plate)
+                    .vehicleType(type)
+                    .seatNames(seatsFormatted)
+                    .totalPrice(priceFormatted)
+                    .paymentMethod(paymentMethod)
+                    .transactionId(transactionId)
+                    .tickets(ticketItems)
+                    .build());
+        } catch (Exception e) {
+            log.error("Lỗi khi gửi email xác nhận vé điện tử cho booking #{}: {}",
+                    booking != null ? booking.getId() : null, e.getMessage());
+        }
     }
 
     @Override
