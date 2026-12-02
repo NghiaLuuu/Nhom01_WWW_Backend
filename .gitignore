@@ -32,8 +32,13 @@ build/
 ### VS Code ###
 .vscode/
 
-### Custom Secrets ###
+### Custom Secrets & Local Tunnel Deploy ###
 src/main/resources/application.yml
+docker-compose.override.yml
+.env.tunnel
+.env.tunnel.example
+public-on.cmd
+public-off.cmd
 
 /seed_large_data.py
 /seed_large_data.sql
