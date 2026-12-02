@@ -22,6 +22,7 @@ import vn.edu.iuh.nhom01_www.vehicle.repository.VehicleRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Set;
@@ -68,26 +69,36 @@ public class TripServiceImpl implements TripService {
         return trips;
     }
 
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
     @Override
     public List<Trip> searchTrips(String departureLocation, String arrivalLocation, String date) {
         String dep = (departureLocation != null && !departureLocation.trim().isEmpty()) ? departureLocation.trim() : null;
         String arr = (arrivalLocation != null && !arrivalLocation.trim().isEmpty()) ? arrivalLocation.trim() : null;
         Pageable pageable = PageRequest.of(0, 100);
-        LocalDateTime nowMinus15 = LocalDateTime.now().minusMinutes(15);
+        LocalDate todayVn = LocalDate.now(VN_ZONE);
+        LocalDateTime nowMinus15 = LocalDateTime.now(VN_ZONE).minusMinutes(15);
+
+        LocalDate parsedDate = null;
+        if (date != null && !date.trim().isEmpty()) {
+            try {
+                parsedDate = LocalDate.parse(date.trim());
+            } catch (Exception ignored) {}
+        }
+
+        // Never return future trips when user explicitly queries a past date
+        if (parsedDate != null && parsedDate.isBefore(todayVn)) {
+            return List.of();
+        }
 
         // Case 1: Both departure and arrival provided
         if (dep != null && arr != null) {
-            if (date != null && !date.trim().isEmpty()) {
-                try {
-                    LocalDate parsedDate = LocalDate.parse(date.trim());
-                    LocalDateTime start = parsedDate.atStartOfDay();
-                    LocalDateTime end = parsedDate.atTime(LocalTime.MAX);
-                    List<Trip> trips = tripRepository.searchByRouteAndDate(dep, arr, start, end, pageable);
-                    if (!trips.isEmpty()) {
-                        tripBookingAvailabilityService.populateAvailabilityBatch(trips);
-                        return trips;
-                    }
-                } catch (Exception ignored) {}
+            if (parsedDate != null) {
+                LocalDateTime start = parsedDate.equals(todayVn) ? nowMinus15 : parsedDate.atStartOfDay();
+                LocalDateTime end = parsedDate.atTime(LocalTime.MAX);
+                List<Trip> trips = tripRepository.searchByRouteAndDate(dep, arr, start, end, pageable);
+                tripBookingAvailabilityService.populateAvailabilityBatch(trips);
+                return trips;
             }
             List<Trip> trips = tripRepository.searchByRoute(dep, arr, nowMinus15, pageable);
             tripBookingAvailabilityService.populateAvailabilityBatch(trips);
@@ -96,22 +107,31 @@ public class TripServiceImpl implements TripService {
 
         // Case 2: Only departure provided
         if (dep != null) {
-            List<Trip> trips = tripRepository.searchByDeparture(dep, nowMinus15, pageable);
+            List<Trip> trips = filterByExactDate(tripRepository.searchByDeparture(dep, nowMinus15, pageable), parsedDate);
             tripBookingAvailabilityService.populateAvailabilityBatch(trips);
             return trips;
         }
 
         // Case 3: Only arrival provided
         if (arr != null) {
-            List<Trip> trips = tripRepository.searchByArrival(arr, nowMinus15, pageable);
+            List<Trip> trips = filterByExactDate(tripRepository.searchByArrival(arr, nowMinus15, pageable), parsedDate);
             tripBookingAvailabilityService.populateAvailabilityBatch(trips);
             return trips;
         }
 
         // Case 4: No filters provided (Search page default view: show upcoming trips)
-        List<Trip> trips = tripRepository.findUpcomingTrips(nowMinus15, pageable);
+        List<Trip> trips = filterByExactDate(tripRepository.findUpcomingTrips(nowMinus15, pageable), parsedDate);
         tripBookingAvailabilityService.populateAvailabilityBatch(trips);
         return trips;
+    }
+
+    private List<Trip> filterByExactDate(List<Trip> trips, LocalDate targetDate) {
+        if (targetDate == null || trips == null || trips.isEmpty()) {
+            return trips;
+        }
+        return trips.stream()
+                .filter(t -> t.getDepartureTime() != null && targetDate.equals(t.getDepartureTime().toLocalDate()))
+                .toList();
     }
 
     @Override

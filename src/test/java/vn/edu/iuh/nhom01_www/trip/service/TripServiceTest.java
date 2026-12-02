@@ -170,6 +170,30 @@ class TripServiceTest {
         assertEquals(HttpStatus.BAD_REQUEST, badStatusEx.getStatus());
     }
 
+    @Test
+    void searchTripsReturnsEmptyForPastDateWithoutFallingBackToFutureTrips() {
+        List<Trip> results = tripService.searchTrips("TP.HCM", "Đà Lạt", "2020-01-01");
+        assertTrue(results.isEmpty());
+        verifyNoInteractions(tripRepository);
+
+        List<Trip> dateOnlyPast = tripService.searchTrips(null, null, "2020-01-01");
+        assertTrue(dateOnlyPast.isEmpty());
+        verifyNoInteractions(tripRepository);
+    }
+
+    @Test
+    void searchTripsFiltersExactFutureDateWithoutFallingBack() {
+        String futureDate = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(5).toString();
+        when(tripRepository.searchByRouteAndDate(eq("TP.HCM"), eq("Đà Lạt"), any(), any(), any()))
+                .thenReturn(List.of());
+
+        List<Trip> results = tripService.searchTrips("TP.HCM", "Đà Lạt", futureDate);
+
+        assertTrue(results.isEmpty());
+        verify(tripRepository).searchByRouteAndDate(eq("TP.HCM"), eq("Đà Lạt"), any(), any(), any());
+        verify(tripRepository, never()).searchByRoute(any(), any(), any(), any());
+    }
+
     private TripRequest request(Long routeId, Long vehicleId, LocalDateTime departureTime, String price, String status) {
         TripRequest request = new TripRequest();
         request.setRouteId(routeId);

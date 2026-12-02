@@ -8,6 +8,7 @@ import vn.edu.iuh.nhom01_www.chatbot.booking.dto.BookingIntent;
 import vn.edu.iuh.nhom01_www.chatbot.dto.ChatbotRequest;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -456,9 +457,11 @@ public class BookingIntentParser {
         return null;
     }
 
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
     private LocalDate extractDate(String text) {
         String lower = text.toLowerCase(Locale.ROOT);
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(VN_ZONE);
 
         if (lower.contains("hôm nay") || lower.contains("hom nay") || lower.contains("today")) {
             return today;

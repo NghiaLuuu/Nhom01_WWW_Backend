@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.nhom01_www.booking.model.Booking;
 import vn.edu.iuh.nhom01_www.booking.repository.BookingRepository;
 import vn.edu.iuh.nhom01_www.booking.service.SeatHoldRedisService;
+import vn.edu.iuh.nhom01_www.cancelrequest.repository.CancelRequestRepository;
 import vn.edu.iuh.nhom01_www.common.exception.CustomException;
 import vn.edu.iuh.nhom01_www.common.security.service.CurrentUserService;
 import vn.edu.iuh.nhom01_www.common.util.QRCodeGenerator;
@@ -46,6 +47,7 @@ public class TicketServiceImpl implements TicketService {
     private final TripRepository tripRepository;
     private final PaymentRepository paymentRepository;
     private final CurrentUserService currentUserService;
+    private final CancelRequestRepository cancelRequestRepository;
 
     @Value("${ticket.checkin.open-minutes-before:60}")
     private int checkInOpenMinutesBefore;
@@ -438,6 +440,11 @@ public class TicketServiceImpl implements TicketService {
             throw new CustomException("Chỉ có thể đổi chỗ đối với vé đã phát hành hợp lệ!", HttpStatus.BAD_REQUEST);
         }
 
+        if (cancelRequestRepository != null && ticket.getBooking() != null
+                && cancelRequestRepository.existsByBooking_IdAndStatus(ticket.getBooking().getId(), "PENDING")) {
+            throw new CustomException("Đơn đặt vé đang có yêu cầu hủy chờ duyệt, không thể đổi ghế lúc này!", HttpStatus.CONFLICT);
+        }
+
         Long tripId = ticket.getBooking().getTrip().getId();
         Seat newSeat = seatRepository.findById(newSeatId)
                 .orElseThrow(() -> new CustomException("Không tìm thấy ghế mới!", HttpStatus.NOT_FOUND));
@@ -489,6 +496,11 @@ public class TicketServiceImpl implements TicketService {
 
         if (!"ISSUED".equalsIgnoreCase(ticket.getStatus()) && !"RESERVED".equalsIgnoreCase(ticket.getStatus())) {
             throw new CustomException("Chỉ có thể hủy vé đã thanh toán phát hành!", HttpStatus.BAD_REQUEST);
+        }
+
+        if (cancelRequestRepository != null && ticket.getBooking() != null
+                && cancelRequestRepository.existsByBooking_IdAndStatus(ticket.getBooking().getId(), "PENDING")) {
+            throw new CustomException("Đơn đặt vé đang có yêu cầu hủy chờ duyệt, không thể hủy từng vé lẻ!", HttpStatus.CONFLICT);
         }
 
         ticket.cancel();

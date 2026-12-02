@@ -531,7 +531,7 @@ public class ChatbotService {
     }
 
     private String buildNlgPrompt(String userQuestion, String historyContext, String ragContext, String currentUserEmail) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         String nowStr = now.format(DateTimeFormatter.ofPattern("HH:mm 'ngày' dd/MM/yyyy"));
         String todayStr = now.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         String tomorrowStr = now.plusDays(1).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
@@ -851,7 +851,7 @@ public class ChatbotService {
     }
 
     private LocalDate extractTargetDate(String lower) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         if (lower.contains("hôm nay") || lower.contains("hom nay")) {
             return today;
         }
