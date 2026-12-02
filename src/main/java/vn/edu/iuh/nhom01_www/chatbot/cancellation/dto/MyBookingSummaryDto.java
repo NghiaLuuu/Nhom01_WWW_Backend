@@ -1,5 +1,6 @@
 package vn.edu.iuh.nhom01_www.chatbot.cancellation.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -32,6 +33,7 @@ public class MyBookingSummaryDto {
     private LocalDateTime createdAt;
     private String createdAtFormatted;
     private boolean canViewTicket;
+    @JsonProperty("isCancellable")
     private boolean isCancellable;
     private String nonCancellableReason;
 }

@@ -373,11 +373,16 @@ public class ChatbotService {
 
     private boolean isConfusionOrEmotional(String question) {
         String lower = question.toLowerCase(Locale.ROOT).trim();
-        List<String> keywords = List.of(
+        List<String> exactOrBoundary = List.of(
                 "???", "??", "?", "sao thế", "sao vậy", "sao kì vậy", "kì vậy", "gì vậy",
                 "gì kì vậy", "sao lạ vậy", "hả", "sao cơ", "thế à", "bot ngáo à", "lỗi à"
         );
-        return keywords.stream().anyMatch(k -> lower.equals(k) || lower.startsWith(k + " ") || lower.endsWith(" " + k));
+        List<String> phraseContains = List.of(
+                "hiểu tôi đang hỏi", "hiểu em đang hỏi", "có hiểu không", "hiểu gì không",
+                "trả lời gì", "nói gì vậy", "không hiểu à", "trả lời sai", "bị ngáo"
+        );
+        return exactOrBoundary.stream().anyMatch(k -> lower.equals(k) || lower.startsWith(k + " ") || lower.endsWith(" " + k))
+                || phraseContains.stream().anyMatch(lower::contains);
     }
 
     private boolean isGratitude(String question) {

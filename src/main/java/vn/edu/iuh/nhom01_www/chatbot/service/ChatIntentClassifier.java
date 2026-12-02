@@ -27,7 +27,7 @@ public class ChatIntentClassifier {
             "(?iuU)\\b(?:hủy|huy|trả\\s+vé|tra\\s+ve)\\b");
 
     private static final Pattern VIEW_BOOKINGS_PHRASE_PATTERN = Pattern.compile(
-            "(?iuU)(?:xem\\s+(?:các\\s+)?(?:đơn|vé)|kiểm\\s*tra\\s+(?:các\\s+)?(?:đơn|vé)|tra\\s*cứu\\s+(?:các\\s+)?(?:đơn|vé)|danh\\s*sách\\s+(?:các\\s+)?(?:đơn|vé)|lịch\\s*sử\\s+đặt\\s*vé|vé\\s+của\\s+(?:tôi|em|mình)|đơn\\s+(?:đặt\\s*vé|hàng)\\s+của\\s+(?:tôi|em|mình)|vé\\s+đang\\s+có(?:\\s+hiệu\\s+lực)?|vé\\s+hiện\\s+có|vé\\s+đã\\s+(?:mua|đặt))");
+            "(?iuU)(?:xem\\s+(?:thông\\s+tin\\s+)?(?:các\\s+)?(?:đơn|vé)|kiểm\\s*tra\\s+(?:thông\\s+tin\\s+)?(?:các\\s+)?(?:đơn|vé)|tra\\s*cứu\\s+(?:thông\\s+tin\\s+)?(?:các\\s+)?(?:đơn|vé)|tìm(?:\\s+kiếm)?\\s+(?:thông\\s+tin\\s+)?(?:các\\s+)?(?:đơn|vé)|thông\\s+tin\\s+(?:các\\s+)?(?:đơn|vé)|danh\\s*sách\\s+(?:các\\s+)?(?:đơn|vé)|lịch\\s*sử\\s+đặt\\s*vé|vé\\s+của\\s+(?:tôi|em|mình)|đơn\\s+(?:đặt\\s*vé|hàng)\\s+của\\s+(?:tôi|em|mình)|vé\\s+đang\\s+có(?:\\s+hiệu\\s+lực)?|vé\\s+hiện\\s+có|vé\\s+đã\\s+(?:mua|đặt))");
 
     private static final Pattern BOOK_TICKET_EXPLICIT_PATTERN = Pattern.compile(
             "(?iuU)\\b(?:đặt|dat|mua)\\s+(?:giúp|cho|hộ)?\\s*(?:tôi|em|mình)?\\s*(?:\\d+\\s+)?(?:vé|chỗ|ghế)\\b|" +

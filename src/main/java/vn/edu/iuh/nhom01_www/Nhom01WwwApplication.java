@@ -5,6 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import vn.edu.iuh.nhom01_www.aivector.VectorIngestionService;
 import vn.edu.iuh.nhom01_www.chatbot.model.TableMetadata;
@@ -14,6 +15,7 @@ import java.util.Optional;
 
 @SpringBootApplication
 @EnableScheduling
+@EnableAsync
 public class Nhom01WwwApplication {
 
     public static void main(String[] args) {

@@ -1,6 +1,8 @@
 package vn.edu.iuh.nhom01_www.common.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
@@ -8,25 +10,32 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class EmailService {
 
     private final JavaMailSender mailSender;
 
+    @Value("${spring.mail.username:}")
+    private String fromEmail;
+
     @Async
     public void sendOtpEmail(String toEmail, String otp) {
         try {
             var message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            
+            if (fromEmail != null && !fromEmail.isBlank()) {
+                helper.setFrom(fromEmail, "VEXE - Vé Xe Điện Tử");
+            }
             helper.setTo(toEmail);
             helper.setSubject("Mã xác thực OTP - Đăng ký tài khoản");
             helper.setText("Chào bạn,\n\nMã xác thực OTP của bạn là: " + otp + "\n\nMã này sẽ hết hạn trong 5 phút.\n\nTrân trọng,\nĐội ngũ hỗ trợ.");
             
             mailSender.send(message);
+            log.info("[EmailService] Sent OTP email to {}", toEmail);
         } catch (Exception e) {
-            System.err.println("Failed to send email to " + toEmail + ": " + e.getMessage());
+            log.error("[EmailService] Failed to send OTP email to {}: {}", toEmail, e.getMessage());
         }
     }
 
@@ -38,7 +47,9 @@ public class EmailService {
         try {
             var message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-
+            if (fromEmail != null && !fromEmail.isBlank()) {
+                helper.setFrom(fromEmail, "VEXE - Vé Xe Điện Tử");
+            }
             helper.setTo(toEmail);
             helper.setSubject("🚌 [VEXE] Xác nhận đặt vé thành công - Đơn hàng #" + bookingId);
 
@@ -97,8 +108,9 @@ public class EmailService {
 
             helper.setText(htmlContent, true);
             mailSender.send(message);
+            log.info("[EmailService] Sent booking confirmation email to {} for booking #{}", toEmail, bookingId);
         } catch (Exception e) {
-            System.err.println("Failed to send booking confirmation email to " + toEmail + ": " + e.getMessage());
+            log.error("[EmailService] Failed to send booking confirmation email to {}: {}", toEmail, e.getMessage());
         }
     }
 }

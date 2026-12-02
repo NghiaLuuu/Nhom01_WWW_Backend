@@ -266,14 +266,60 @@ public class PaymentServiceImpl implements PaymentService {
 
         if (isSuccess) {
             booking.markAsPaid();
+            List<String> ticketCodes = new ArrayList<>();
+            List<String> seatNames = new ArrayList<>();
+
             if (booking.getTickets() != null) {
                 for (Ticket ticket : booking.getTickets()) {
                     ticket.issue();
+                    if (ticket.getTicketCode() == null || ticket.getTicketCode().isBlank()) {
+                        ticket.setTicketCode("VX" + System.currentTimeMillis() + ticket.getId());
+                    }
+                    String seatLabel = ticket.getSeat() != null ? ticket.getSeat().getSeatName() : "N/A";
+                    String qrPayload = String.format("TICKET:%s|BOOKING:%d|SEAT:%s|PRICE:%s",
+                            ticket.getTicketCode(),
+                            booking.getId(),
+                            seatLabel,
+                            ticket.getPrice() != null ? ticket.getPrice().toString() : "0");
+                    ticket.setQrCode(QRCodeGenerator.generateQRCodeBase64(qrPayload, 300, 300));
+                    ticketCodes.add(ticket.getTicketCode());
+                    seatNames.add(seatLabel);
                 }
                 ticketRepository.saveAll(booking.getTickets());
             }
             bookingRepository.save(booking);
             seatHoldRedisService.releaseHoldByBookingId(bookingId);
+
+            // Send booking confirmation email asynchronously via SMTP
+            try {
+                if (booking.getCustomer() != null && booking.getCustomer().getEmail() != null && booking.getTrip() != null && booking.getTrip().getRoute() != null) {
+                    String departure = booking.getTrip().getRoute().getDepartureLocation();
+                    String arrival = booking.getTrip().getRoute().getArrivalLocation();
+                    String deptTime = booking.getTrip().getDepartureTime() != null
+                            ? booking.getTrip().getDepartureTime().format(DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy"))
+                            : "N/A";
+                    String plate = booking.getTrip().getVehicle() != null ? booking.getTrip().getVehicle().getLicensePlate() : "N/A";
+                    String type = booking.getTrip().getVehicle() != null ? booking.getTrip().getVehicle().getType() : "Tiêu chuẩn";
+                    String seatsFormatted = String.join(", ", seatNames);
+                    String priceFormatted = NumberFormat.getInstance(new Locale("vi", "VN")).format(booking.getTotalPrice());
+
+                    emailService.sendBookingConfirmationEmail(
+                            booking.getCustomer().getEmail(),
+                            booking.getCustomer().getFullName(),
+                            booking.getId(),
+                            departure,
+                            arrival,
+                            deptTime,
+                            plate,
+                            type,
+                            seatsFormatted,
+                            priceFormatted,
+                            ticketCodes
+                    );
+                }
+            } catch (Exception e) {
+                log.error("Lỗi khi gửi email xác nhận vé điện tử (webhook): {}", e.getMessage());
+            }
         } else {
             booking.cancelBooking();
             seatHoldRedisService.releaseHoldByBookingId(bookingId);
