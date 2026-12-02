@@ -189,7 +189,7 @@ public class EmailService {
                             <p style="margin: 4px 0;"><strong>Hành khách:</strong> %s (%s)</p>
                             %s
                             <p style="margin: 4px 0;"><strong>Tuyến đường:</strong> %s &rarr; %s</p>
-                            <p style="margin: 4px 0;"><strong>Giờ xuất bến:</strong> %s</p>
+                            <p style="margin: 4px 0;"><strong>Khởi hành dự kiến:</strong> %s</p>
                             %s
                             <p style="margin: 4px 0;"><strong>Phương tiện:</strong> %s (%s)</p>
                             <p style="margin: 4px 0;"><strong>Vị trí ghế:</strong> <span style="color: #059669; font-weight: bold;">%s</span> (%d vé)</p>
