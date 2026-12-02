@@ -70,6 +70,15 @@ public class Booking {
         }
     }
 
+    @com.fasterxml.jackson.annotation.JsonProperty("ticketCount")
+    public int getTicketCount() {
+        try {
+            return tickets != null ? tickets.size() : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     @com.fasterxml.jackson.annotation.JsonProperty("bookingCode")
     public String getBookingCode() {
         try {

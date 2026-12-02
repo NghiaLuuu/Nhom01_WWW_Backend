@@ -39,4 +39,14 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     @Query("SELECT b FROM Booking b LEFT JOIN FETCH b.customer c LEFT JOIN FETCH b.trip t ORDER BY b.createdAt DESC")
     List<Booking> findAllRecent(Pageable pageable);
+
+    @Query("SELECT DISTINCT b FROM Booking b " +
+            "LEFT JOIN FETCH b.customer " +
+            "LEFT JOIN FETCH b.trip t " +
+            "LEFT JOIN FETCH t.route " +
+            "LEFT JOIN FETCH t.vehicle " +
+            "LEFT JOIN FETCH b.tickets tk " +
+            "LEFT JOIN FETCH tk.seat " +
+            "WHERE b.id IN :ids")
+    List<Booking> findWithDetailsByIdIn(@Param("ids") List<Long> ids);
 }

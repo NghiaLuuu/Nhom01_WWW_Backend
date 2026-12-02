@@ -267,20 +267,23 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Booking> getAllBookings() {
         try {
             List<Booking> list = bookingRepository.findAllRecent(PageRequest.of(0, 200));
             if (list != null && !list.isEmpty()) {
-                return list;
+                return hydrateBookingsWithDetails(list);
             }
         } catch (Exception ignored) {}
-        return bookingRepository.findAll();
+        return hydrateBookingsWithDetails(bookingRepository.findAll());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Booking> getMyBookingHistory(UUID customerId){
-        return attachCancellationRequests(bookingRepository.findByCustomer_IdOrderByCreatedAtDesc(customerId));
+        return attachCancellationRequests(
+                hydrateBookingsWithDetails(bookingRepository.findByCustomer_IdOrderByCreatedAtDesc(customerId))
+        );
     }
 
     @Override
@@ -310,27 +313,39 @@ public class BookingServiceImpl implements BookingService {
         return bookings;
     }
 
+    /** Batch-hydrates tickets and seat details in one query so serialization avoids N+1 lazy loads. */
+    private List<Booking> hydrateBookingsWithDetails(List<Booking> bookings) {
+        if (bookings == null || bookings.isEmpty()) return bookings;
+        List<Long> ids = bookings.stream().map(Booking::getId).filter(java.util.Objects::nonNull).toList();
+        if (ids.isEmpty()) return bookings;
+        List<Booking> hydrated = bookingRepository.findWithDetailsByIdIn(ids);
+        if (hydrated == null || hydrated.isEmpty()) return bookings;
+        var byId = new java.util.HashMap<Long, Booking>(hydrated.size());
+        hydrated.forEach(b -> byId.put(b.getId(), b));
+        return bookings.stream().map(b -> byId.getOrDefault(b.getId(), b)).toList();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<Booking> searchBookings(String phoneNumber, String ticketCode, UUID customerId) {
         if (ticketCode != null && !ticketCode.trim().isEmpty()) {
-            return bookingRepository.findDistinctByTickets_TicketCode(ticketCode.trim())
+            return hydrateBookingsWithDetails(bookingRepository.findDistinctByTickets_TicketCode(ticketCode.trim())
                     .map(List::of)
-                    .orElse(List.of());
+                    .orElse(List.of()));
         }
         if (phoneNumber != null && !phoneNumber.trim().isEmpty()) {
-            return bookingRepository.findByCustomer_PhoneNumberOrderByCreatedAtDesc(phoneNumber.trim());
+            return hydrateBookingsWithDetails(bookingRepository.findByCustomer_PhoneNumberOrderByCreatedAtDesc(phoneNumber.trim()));
         }
         if (customerId != null) {
-            return bookingRepository.findByCustomer_IdOrderByCreatedAtDesc(customerId);
+            return hydrateBookingsWithDetails(bookingRepository.findByCustomer_IdOrderByCreatedAtDesc(customerId));
         }
         try {
             List<Booking> list = bookingRepository.findAllRecent(PageRequest.of(0, 100));
             if (list != null && !list.isEmpty()) {
-                return list;
+                return hydrateBookingsWithDetails(list);
             }
         } catch (Exception ignored) {}
-        return bookingRepository.findAll();
+        return hydrateBookingsWithDetails(bookingRepository.findAll());
     }
 
     @Override
