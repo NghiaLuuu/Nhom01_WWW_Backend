@@ -24,18 +24,18 @@ public class ChatIntentClassifier {
             "(?iu)^\\s*(?:SELECT_DEPARTURE|SELECT_TRIP|SELECT_SEATS|CHON_DIEM_DI|CHON_CHUYEN|CHON_GHE|CONFIRM_BOOKING|CONFIRM_DRAFT)[:\\s]*");
 
     private static final Pattern CANCEL_PHRASE_PATTERN = Pattern.compile(
-            "(?iu)\\b(?:hủy|huy|trả\\s+vé|tra\\s+ve)\\b");
+            "(?iuU)\\b(?:hủy|huy|trả\\s+vé|tra\\s+ve)\\b");
 
     private static final Pattern VIEW_BOOKINGS_PHRASE_PATTERN = Pattern.compile(
-            "(?iu)(?:xem\\s+(?:các\\s+)?(?:đơn|vé)|kiểm\\s*tra\\s+(?:các\\s+)?(?:đơn|vé)|tra\\s*cứu\\s+(?:các\\s+)?(?:đơn|vé)|danh\\s*sách\\s+(?:các\\s+)?(?:đơn|vé)|lịch\\s*sử\\s+đặt\\s*vé|vé\\s+của\\s+(?:tôi|em|mình)|đơn\\s+(?:đặt\\s*vé|hàng)\\s+của\\s+(?:tôi|em|mình)|vé\\s+đang\\s+có(?:\\s+hiệu\\s+lực)?|vé\\s+hiện\\s+có|vé\\s+đã\\s+(?:mua|đặt))");
+            "(?iuU)(?:xem\\s+(?:các\\s+)?(?:đơn|vé)|kiểm\\s*tra\\s+(?:các\\s+)?(?:đơn|vé)|tra\\s*cứu\\s+(?:các\\s+)?(?:đơn|vé)|danh\\s*sách\\s+(?:các\\s+)?(?:đơn|vé)|lịch\\s*sử\\s+đặt\\s*vé|vé\\s+của\\s+(?:tôi|em|mình)|đơn\\s+(?:đặt\\s*vé|hàng)\\s+của\\s+(?:tôi|em|mình)|vé\\s+đang\\s+có(?:\\s+hiệu\\s+lực)?|vé\\s+hiện\\s+có|vé\\s+đã\\s+(?:mua|đặt))");
 
     private static final Pattern BOOK_TICKET_EXPLICIT_PATTERN = Pattern.compile(
-            "(?iu)\\b(?:đặt|dat|mua)\\s+(?:giúp|cho|hộ)?\\s*(?:tôi|em|mình)?\\s*(?:\\d+\\s+)?(?:vé|chỗ|ghế)\\b|" +
-            "(?iu)^\\s*(?:đặt|dat|mua)\\s+(?:vé|xe|chuyến|ngay)\\b|" +
-            "(?iu)\\b(?:đặt|dat)\\s+(?:đi|di|đến|den|về)\\s+[\\p{L}0-9]+|" +
-            "(?iu)^\\s*(?:tôi\\s+đồng\\s+ý|đồng\\s+ý|xác\\s+nhận|xác\\s+nhận\\s+đặt\\s+vé|xác\\s+nhận\\s+và\\s+thanh\\s+toán|chốt\\s+đơn|chốt\\s+vé)\\s*$|" +
-            "(?iu)\\b(?:chọn|chon)\\s+(?:\\d+\\s+)?(?:ghế\\s+cạnh\\s+nhau|cạnh\\s+nhau|liền\\s+kề)\\b|" +
-            "(?iu)^\\s*(?:chọn\\s+chuyến|tôi\\s+chọn\\s+chuyến|chọn\\s+chuyến\\s+này)\\b");
+            "(?iuU)\\b(?:đặt|dat|mua)\\s+(?:giúp|cho|hộ)?\\s*(?:tôi|em|mình)?\\s*(?:\\d+\\s+)?(?:vé|chỗ|ghế)\\b|" +
+            "(?iuU)^\\s*(?:đặt|dat|mua)\\s+(?:vé|xe|chuyến|ngay)\\b|" +
+            "(?iuU)\\b(?:đặt|dat)\\s+(?:đi|di|đến|den|về)\\s+[\\p{L}0-9]+|" +
+            "(?iuU)^\\s*(?:tôi\\s+đồng\\s+ý|đồng\\s+ý|xác\\s+nhận|xác\\s+nhận\\s+đặt\\s+vé|xác\\s+nhận\\s+và\\s+thanh\\s+toán|chốt\\s+đơn|chốt\\s+vé)\\s*$|" +
+            "(?iuU)\\b(?:chọn|chon)\\s+(?:\\d+\\s+)?(?:ghế\\s+cạnh\\s+nhau|cạnh\\s+nhau|liền\\s+kề)\\b|" +
+            "(?iuU)^\\s*(?:chọn\\s+chuyến|tôi\\s+chọn\\s+chuyến|chọn\\s+chuyến\\s+này)\\b");
 
     private static final Pattern SEARCH_TRIPS_PATTERN = Pattern.compile(
             "(?iu)(?:chuyến\\s+xe\\s+khởi\\s+hành|các\\s+chuyến\\s+(?:xe|ce)|chuyến\\s+xe\\s+(?:ngày\\s+)?mai|chuyến\\s+xe\\s+hôm\\s+nay|" +

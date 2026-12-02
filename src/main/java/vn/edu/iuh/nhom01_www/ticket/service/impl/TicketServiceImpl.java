@@ -115,11 +115,19 @@ public class TicketServiceImpl implements TicketService {
         return ticketRepository.save(ticket);
     }
 
+    private static boolean isValidQrImage(String qrCode) {
+        if (qrCode == null || qrCode.isBlank()) {
+            return false;
+        }
+        String trimmed = qrCode.trim();
+        return trimmed.startsWith("data:image/") || (trimmed.length() > 100 && trimmed.startsWith("iVBORw"));
+    }
+
     @Override
     @Transactional
     public String generateQrCodeForTicket(Long id) {
         Ticket ticket = getTicketById(id);
-        if (ticket.getQrCode() != null && !ticket.getQrCode().isBlank()) {
+        if (isValidQrImage(ticket.getQrCode())) {
             return ticket.getQrCode();
         }
 
@@ -127,7 +135,7 @@ public class TicketServiceImpl implements TicketService {
                 ticket.getTicketCode(),
                 ticket.getBooking().getId(),
                 ticket.getSeat().getSeatName(),
-                ticket.getPrice().toString());
+                ticket.getPrice() != null ? ticket.getPrice().toString() : "0");
 
         String qrBase64 = QRCodeGenerator.generateQRCodeBase64(qrPayload, 300, 300);
         ticket.setQrCode(qrBase64);

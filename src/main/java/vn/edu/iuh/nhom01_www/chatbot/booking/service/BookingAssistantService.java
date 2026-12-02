@@ -104,7 +104,7 @@ public class BookingAssistantService {
         // Step 0: Parse intent & check prompt injection firewall
         BookingIntent currentTurn = intentParser.parse(question, Collections.emptyList());
         boolean newBookingRequest = (currentTurn.getDepartureLocation() != null || currentTurn.getArrivalLocation() != null)
-                && question.matches("(?isu).*\\b(?:đặt|dat|mua)\\s+(?:(?:giúp|cho|hộ|tôi|em|mình)\\s+)*(?:\\d+\\s+)?(?:vé|ve|chỗ|ghế|xe|chuyến|đi|di|đến|den|về)\\b.*");
+                && question.matches("(?isuU).*\\b(?:đặt|dat|mua)\\s+(?:(?:giúp|cho|hộ|tôi|em|mình)\\s+)*(?:\\d+\\s+)?(?:vé|ve|chỗ|ghế|xe|chuyến|đi|di|đến|den|về)\\b.*");
         BookingIntent intent = newBookingRequest ? currentTurn : intentParser.parse(question, request.getHistory());
         if (intent.isPromptInjection()) {
             log.warn("[Security] Prompt injection intercepted for user '{}': {}", currentUserEmail, question);
