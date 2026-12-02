@@ -1,15 +1,20 @@
 package vn.edu.iuh.nhom01_www.common.audit.service;
 
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.nhom01_www.common.audit.entity.AuditLog;
 import vn.edu.iuh.nhom01_www.common.audit.repository.AuditLogRepository;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -20,20 +25,42 @@ public class AuditLogService {
 
     @Transactional(readOnly = true)
     public Page<AuditLog> getAuditLogs(int page, int size, String entityName, String userEmail) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        
-        boolean hasEntity = entityName != null && !entityName.isBlank();
-        boolean hasEmail = userEmail != null && !userEmail.isBlank();
+        return getAuditLogs(page, size, entityName, userEmail, null, null, null);
+    }
 
-        if (hasEntity && hasEmail) {
-            return auditLogRepository.findByEntityNameAndUserEmailContainingIgnoreCase(entityName, userEmail, pageable);
-        } else if (hasEntity) {
-            return auditLogRepository.findByEntityName(entityName, pageable);
-        } else if (hasEmail) {
-            return auditLogRepository.findByUserEmailContainingIgnoreCase(userEmail, pageable);
-        }
-        
-        return auditLogRepository.findAll(pageable);
+    @Transactional(readOnly = true)
+    public Page<AuditLog> getAuditLogs(
+            int page,
+            int size,
+            String entityName,
+            String userEmail,
+            String action,
+            LocalDate fromDate,
+            LocalDate toDate
+    ) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+
+        Specification<AuditLog> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (entityName != null && !entityName.isBlank()) {
+                predicates.add(cb.equal(root.get("entityName"), entityName.trim()));
+            }
+            if (action != null && !action.isBlank()) {
+                predicates.add(cb.equal(root.get("action"), action.trim()));
+            }
+            if (userEmail != null && !userEmail.isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("userEmail")), "%" + userEmail.trim().toLowerCase() + "%"));
+            }
+            if (fromDate != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), fromDate.atStartOfDay()));
+            }
+            if (toDate != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("createdAt"), toDate.atTime(LocalTime.MAX)));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return auditLogRepository.findAll(spec, pageable);
     }
 
     @Transactional(readOnly = true)
